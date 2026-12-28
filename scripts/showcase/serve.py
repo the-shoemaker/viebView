@@ -2,7 +2,7 @@
 """The development server (scripts/dev/mock-server.py) with the showcase library in it: real films and series under free
 licences instead of made-up ones. Run fetch.py first.
 
-    python3 scripts/showcase/serve.py [port]
+    python3 scripts/showcase/serve.py [port]          VIEBVIEW_LANGUAGE=de: the libraries have German names
     VIEBVIEW_SERVER=http://127.0.0.1:32410 VIEBVIEW_NAMES="Home" <a test build of viebView>
 """
 import importlib.util, json, os, sys, time
@@ -55,6 +55,7 @@ def common(item, kind):
            "summary": item["summary"], "studio": item["studio"], "thumb": image("poster", item["id"]), "art": image("backdrop", item["id"]),
            "Genre": [{"tag": g} for g in item["genres"]], "Country": [{"tag": item["country"]}],
            "Role": [{"id": str(person(name)), "tag": name, "role": role} for name, role in item["cast"]]}
+    if item["title"].startswith("The "): out["titleSort"] = item["title"][4:]
     if "original" in item: out["originalTitle"] = item["original"]
     return {k: v for k, v in out.items() if v not in (None, [], "")}
 
@@ -104,7 +105,8 @@ def load_state():
                               "ratings": {"101": 10.0, "111": 9.0}}
 
 
-mock.SECTIONS[:] = [{"key": "1", "type": "movie", "title": "Films"}, {"key": "2", "type": "show", "title": "TV Shows"}]
+German = os.environ.get("VIEBVIEW_LANGUAGE") == "de"
+mock.SECTIONS[:] = [{"key": "1", "type": "movie", "title": "Filme" if German else "Films"}, {"key": "2", "type": "show", "title": "Serien" if German else "TV Shows"}]
 mock.WATCHLIST[:] = ["5d77%08x" % 103, "5d9c%08x" % 300]
 mock.AWAY.clear()
 mock.build, mock.build_seerr, mock.load_state, mock.save_state = build, lambda: None, load_state, lambda: None

@@ -6,7 +6,7 @@ xcuserdata/
 DerivedData/
 build/
 dist/
-out-cache/
+build-cache/
 *.app
 *.zip
 *.dmg

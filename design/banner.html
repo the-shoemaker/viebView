@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8">
+<!-- The banner of the README and the preview picture on GitHub: swift design/html2png.swift design/banner.html /tmp/banner.png 1280 640 -->
+<style>
+*{margin:0;box-sizing:border-box}
+body{width:1280px;height:640px;overflow:hidden;position:relative;background:#0c1118;font-family:-apple-system,system-ui;color:#fff}
+/* The light of the film goes on around the window, as it does in the player's black bars. */
+.light{position:absolute;inset:-160px -200px;background:url(../docs/screenshots/player.webp) center/cover;filter:blur(90px) saturate(1.15) brightness(.7)}
+.shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,13,19,.9) 0,rgba(10,13,19,.66) 34%,rgba(10,13,19,.1) 74%)}
+.window{position:absolute;left:508px;top:42px;width:890px;filter:drop-shadow(0 30px 60px rgba(0,0,0,.55))}
+.window img{width:100%;display:block}
+.words{position:absolute;left:72px;top:0;height:100%;width:400px;display:flex;flex-direction:column;justify-content:center}
+.words img{width:104px;margin:0 0 22px -10px}
+h1{font-size:64px;letter-spacing:-.03em;font-weight:700;line-height:1}
+p{font-size:27px;line-height:1.28;margin-top:20px;color:rgba(255,255,255,.88);letter-spacing:-.012em;text-wrap:balance}
+</style>
+<div class="light"></div><div class="shade"></div>
+<div class="window"><img src="../docs/screenshots/player.webp"></div>
+<div class="words"><img src="../docs/images/icon.png"><h1>viebView</h1><p>The films and shows on your own Plex or Jellyfin server.</p></div>
