@@ -21,7 +21,7 @@ struct Release: Identifiable {
     static var latest: Release { all[0] }
 
     static let all = [
-        Release(version: "1.23.0", day: (2026, 12, 28), time: (20, 0), headline: L("Keeps Itself Up to Date"), groups: [
+        Release(version: "1.23.0", day: (2026, 12, 28), time: (20, 30), headline: L("Keeps Itself Up to Date"), groups: [
             .init(kind: .new, notes: [
                 L("On the Mac viebView looks for new versions by itself, if you let it, and installs them. Never in the middle of a film: it waits until you close the player."),
                 L("“Check for Updates…” is in the viebView menu, and the switches for it are in About."),
