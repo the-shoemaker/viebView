@@ -112,8 +112,9 @@ final class LibraryStore {
         isDemo = env["VIEBVIEW_SERVER"] != nil
         if let urls = env["VIEBVIEW_SERVER"] {
             // Development: servers without a Plex account (scripts/dev/mock-server.py), separated by commas.
+            let names = (env["VIEBVIEW_NAMES"] ?? "Demo,Juniper’s Films").split(separator: ",").map(String.init)
             for (i, url) in urls.split(separator: ",").map(String.init).enumerated() {
-                let demo = MediaServer(id: i == 0 ? "demo" : "demo\(i + 1)", name: i == 0 ? "Demo" : i == 1 ? "Juniper’s Films" : "Demo \(i + 1)", token: "demo", connections: [])
+                let demo = MediaServer(id: i == 0 ? "demo" : "demo\(i + 1)", name: names.indices.contains(i) ? names[i] : "Demo \(i + 1)", token: "demo", connections: [])
                 plexServers.append(demo)
                 clients[demo.id] = demo.client(at: url)
             }
