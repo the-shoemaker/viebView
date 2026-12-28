@@ -12,7 +12,11 @@ final class Transfers: NSObject, URLSessionDownloadDelegate, @unchecked Sendable
         case allDelivered
     }
     var onEvent: (@Sendable (Event) -> Void)?
+    #if os(macOS)
+    static let identifier = "ch.nsbmedia.viebview.downloads" + (AppInfo.isDemo ? ".demo" : "")
+    #else
     static let identifier = "app.glassfin.downloads" + (AppInfo.isDemo ? ".demo" : "")
+    #endif
     /// iOS wakes the app with this once everything has arrived, and wants to hear back.
     @MainActor static var woken: (() -> Void)?
 

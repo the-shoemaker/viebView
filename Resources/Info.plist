@@ -5,7 +5,7 @@
 	<key>CFBundleDisplayName</key><string>viebView</string>
 	<key>CFBundleName</key><string>viebView</string>
 	<key>CFBundleExecutable</key><string>viebView</string>
-	<key>CFBundleIdentifier</key><string>app.glassfin.GlassFin</string>
+	<key>CFBundleIdentifier</key><string>ch.nsbmedia.viebview</string>
 	<key>CFBundleDevelopmentRegion</key><string>en</string>
 	<key>CFBundleLocalizations</key><array><string>en</string><string>de</string></array>
 	<key>CFBundleIconFile</key><string>AppIcon</string>

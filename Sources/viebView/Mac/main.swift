@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 
+FormerApp.takeOver()
 if DevTools.run(CommandLine.arguments) { exit(0) }
 ViebViewApp.main()
 

@@ -18,8 +18,12 @@ enum AppInfo {
     static let showsNowPlaying = !isDemo || AppInfo.environment["VIEBVIEW_NOWPLAYING"] != nil
     /// For pictures of the demo: covers look as if the pointer were on them.
     static let pretendsHover = isDemo && UserDefaults.standard.bool(forKey: "hovered")
-    /// Where downloads and everything else lie. Still under the first name, like the bundle identifier: nothing has to move.
+    /// Where downloads and everything else lie. On the iPhone still under the app's first name, like its identifier: nothing has to move.
+    #if os(macOS)
+    static let folder = isDemo ? "viebView-demo" : "viebView"
+    #else
     static let folder = isDemo ? "GlassFin-demo" : "GlassFin"
+    #endif
     static var version: String { Release.latest.version }
     static var build: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1" }
     static let support = URL(string: "https://nsbmedia.ch/support")!

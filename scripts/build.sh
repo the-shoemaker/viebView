@@ -75,7 +75,7 @@ if [[ "${1:-}" == "--quick" ]]; then
   # The demo is an app of its own: with settings and a Keychain apart, a test can't touch the real one's.
   DEMO="$CACHE/quick/viebView Demo.app"
   rm -rf "$DEMO"; cp -Rc "$QUICK" "$DEMO"
-  plutil -replace CFBundleIdentifier -string app.glassfin.demo "$DEMO/Contents/Info.plist"
+  plutil -replace CFBundleIdentifier -string ch.nsbmedia.viebview.demo "$DEMO/Contents/Info.plist"
   sign "$DEMO"
   echo "✓ $QUICK"; exit 0
 fi
@@ -147,7 +147,7 @@ done
 
 # Quit a running copy politely, so it can save where you are.
 if pgrep -xq "viebView|GlassFin"; then
-  osascript -e 'tell application id "app.glassfin.GlassFin" to quit' >/dev/null 2>&1 || true
+  for id in ch.nsbmedia.viebview app.glassfin.GlassFin; do osascript -e "if application id \"$id\" is running then tell application id \"$id\" to quit" >/dev/null 2>&1 || true; done
   for _ in {1..20}; do pgrep -xq "viebView|GlassFin" || break; sleep 0.2; done
 fi
 rm -rf "$APP"
