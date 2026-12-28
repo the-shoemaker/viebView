@@ -129,6 +129,26 @@ final class NetworkFile: NSObject, ByteSource, URLSessionDataDelegate, @unchecke
         // Frees itself if the app dies.
         unlink(path.path)
         super.init()
+        connect()
+        cond.withLock { start(at: 0) }
+        Self.liveLock.withLock { Self.live.add(self) }
+    }
+
+    /// Goes on with what another one has loaded, which is over with this. A new one rather than that one again: whoever read it may
+    /// still be on the way out. Asks the server for nothing until something's missing.
+    init?(goingOn old: NetworkFile, url: URL, headers: [String: String]) {
+        old.cancel()
+        let left = old.cond.withLock { (fd: old.failure == nil ? dup(old.file) : -1, ranges: old.ranges, total: old.total, punched: old.punchedUntil, asks: old.supportsRanges) }
+        file = left.fd; path = old.path; routes = [url]; self.headers = headers
+        ranges = left.ranges; total = left.total; punchedUntil = left.punched; supportsRanges = left.asks
+        super.init()
+        guard file >= 0, total > 0, supportsRanges, !ranges.isEmpty else { return nil }
+        resting = true
+        connect()
+        Self.liveLock.withLock { Self.live.add(self) }
+    }
+
+    private func connect() {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 10 // no bytes for this long = stalled, reconnect
         config.timeoutIntervalForResource = 7 * 24 * 3600
@@ -137,8 +157,6 @@ final class NetworkFile: NSObject, ByteSource, URLSessionDataDelegate, @unchecke
         let queue = OperationQueue()
         queue.maxConcurrentOperationCount = 1
         session = URLSession(configuration: config, delegate: self, delegateQueue: queue)
-        cond.withLock { start(at: 0) }
-        Self.liveLock.withLock { Self.live.add(self) }
     }
 
     deinit {
@@ -238,7 +256,11 @@ final class NetworkFile: NSObject, ByteSource, URLSessionDataDelegate, @unchecke
     }
 
     private func afterRead() {
-        if resting, cursor - readPosition < aheadLimit * 4 / 5, total < 0 || cursor < total { start(at: cursor) }
+        if resting {
+            // From the end of what's here in one piece: after a jump, or with a file gone on with, that isn't where it last loaded.
+            let edge = ranges.first { $0.contains(readPosition) || $0.upperBound == readPosition }?.upperBound ?? cursor
+            if edge - readPosition < aheadLimit * 4 / 5, total < 0 || edge < total { start(at: edge) }
+        }
         // Far behind: give the disk space back, in large steps.
         let keep = readPosition - behind
         if keep - punchedUntil > 256 << 20 {

@@ -24,6 +24,10 @@ struct Release: Identifiable {
         Release(version: "1.24.0", day: (2026, 12, 28), time: (21, 30), headline: L("viebView in the App Store"), groups: [
             .init(kind: .new, notes: [
                 L("viebView for iPhone and iPad comes from the App Store now, and keeps itself up to date from there."),
+                L("On an iPhone that folds, viebView uses the whole inner display, and a film plays whichever way you hold it."),
+            ]),
+            .init(kind: .better, notes: [
+                L("A film you’ve just closed starts again at once: what was already loaded stays for ten minutes."),
             ]),
             .init(kind: .fixed, notes: [
                 L("On iPhone and iPad, a server on the internet without encryption (http) couldn’t be reached."),

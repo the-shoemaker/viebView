@@ -15,6 +15,14 @@ mock = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mock)
 
 LIBRARY = json.load(open(os.path.join(HERE, "library.json")))
+German = os.environ.get("VIEBVIEW_LANGUAGE") == "de"
+if German:
+    # The texts a German server would have. Titles stay as they are.
+    texts = json.load(open(os.path.join(HERE, "library.de.json")))
+    for one in LIBRARY["movies"] + LIBRARY["shows"]:
+        one["genres"] = [texts["genres"].get(g, g) for g in one["genres"]]
+        if "season" in one: one["season"] = texts["season"]
+        for x in [one] + one.get("episodes", []): x["summary"] = texts["summaries"].get(str(x["id"]), x["summary"])
 DAY = 86400
 people = {}
 
@@ -105,7 +113,6 @@ def load_state():
                               "ratings": {"101": 10.0, "111": 9.0}}
 
 
-German = os.environ.get("VIEBVIEW_LANGUAGE") == "de"
 mock.SECTIONS[:] = [{"key": "1", "type": "movie", "title": "Filme" if German else "Films"}, {"key": "2", "type": "show", "title": "Serien" if German else "TV Shows"}]
 mock.WATCHLIST[:] = ["5d77%08x" % 103, "5d9c%08x" % 300]
 mock.AWAY.clear()

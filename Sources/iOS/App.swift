@@ -81,6 +81,12 @@ struct RootView: View {
     @Environment(\.horizontalSizeClass) private var across
     @State private var size = CGSize.zero
 
+    private func measure() {
+        let was = Room.shared.isSmall
+        Room.shared.update(size, compact: across == .compact)
+        if Room.shared.isSmall != was { Upright.shared.unfolded() }
+    }
+
     var body: some View {
         // Before the pages are built with it.
         let _ = (textSize, TextScale.update())
@@ -89,8 +95,8 @@ struct RootView: View {
             if store.isOpen { Tabs().id(People.shared.current).transition(.opacity.animation(.easeInOut(duration: 0.35))) } else { WelcomeView().transition(.opacity) }
         }
         .tint(accent.color)
-        .onGeometryChange(for: CGSize.self) { $0.frame(in: .global).size } action: { size = $0; Room.shared.update($0, compact: across == .compact) }
-        .onChange(of: across) { Room.shared.update(size, compact: across == .compact) }
+        .onGeometryChange(for: CGSize.self) { $0.frame(in: .global).size } action: { size = $0; measure() }
+        .onChange(of: across) { measure() }
         .animation(.smooth(duration: 0.45), value: store.isOpen)
         .preferredColorScheme(store.isOpen ? look.scheme : .dark)
         .modifier(Prompts(active: !player.isFull))
@@ -121,16 +127,17 @@ private struct Tabs: View {
     var body: some View {
         let store = LibraryStore.shared
         // A narrow window on an iPad has the iPhone's tabs.
-        let wide = !Platform.isPhone
+        let wide = !Platform.isPhone, barred = wide && !Platform.isHandset
         TabView(selection: Binding(get: { nav.place }, set: { nav.tap($0) })) {
-            Tab("Home", systemImage: "house", value: Navigator.Place.home) { Stack(place: .home) { HomePage().toolbar { if wide { NewsButton(); SettingsButton() } } } }
-            Tab("Library", systemImage: "film.stack", value: Navigator.Place.library) { Stack(place: .library) { LibraryTab().toolbar { if wide { SettingsButton() } } } }
+            Tab("Home", systemImage: "house", value: Navigator.Place.home) { Stack(place: .home) { HomePage().toolbar { if barred { NewsButton(); SettingsButton() } } } }
+            Tab("Library", systemImage: "film.stack", value: Navigator.Place.library) { Stack(place: .library) { LibraryTab().toolbar { if barred { SettingsButton() } } } }
             if Seerr.shared.isLinked, requestsTab {
-                Tab("Requests", systemImage: "tray.and.arrow.down", value: Navigator.Place.requests) { Stack(place: .requests) { RequestsPage().toolbar { if wide { SettingsButton() } } } }
+                Tab("Requests", systemImage: "tray.and.arrow.down", value: Navigator.Place.requests) { Stack(place: .requests) { RequestsPage().toolbar { if barred { SettingsButton() } } } }
             }
             Tab(value: Navigator.Place.search, role: .search) { Stack(place: .search) { SearchTab() } }
-            // The rest is for the iPad's sidebar, as on the Mac. On an iPhone it's all in the Library tab: here it would crowd the bar.
-            if wide {
+            // The rest is for the iPad's sidebar, as on the Mac. On an iPhone, a folding one open too, it's all in the Library tab: here it
+            // would crowd the bar.
+            if barred {
                 Tab("Discover", systemImage: "sparkles.tv", value: Navigator.Place.discover) { page(.discover, .discover) }
                     .customizationID("discover").defaultVisibility(.hidden, for: .tabBar)
                 if Watchlist.shared.isAvailable {
@@ -190,7 +197,7 @@ private struct Tabs: View {
         .onChange(of: nav.place) { Haptics.pick() }
         .onChange(of: nav.path.count) { old, new in if new > old { Haptics.opened() } }
         // As in viebOmatics: on an iPhone one gear (and on Home the bell with it) above every tab, staying put when you switch.
-        .overlay(alignment: .topTrailing) { if Platform.isPhone { TopButtons() } }
+        .overlay(alignment: .topTrailing) { if !barred { TopButtons() } }
         .sheet(isPresented: $nav.showsSettings) { SettingsSheet() }
         // From here: asked for inside the Home tab's own page, the sheet didn't come up at all.
         // In a modifier of its own, so opening it doesn't build every tab again.
@@ -263,6 +270,8 @@ private struct NewsButton: ToolbarContent {
 /// page's buttons take the place, and while you search the field has it to itself.
 private struct TopButtons: View {
     private var nav: Navigator { .shared }
+    /// A folded iPhone Duo has its clock at the side and nothing above: the buttons would touch the edge.
+    @State private var atEdge = false
 
     var body: some View {
         let shows = nav.path.isEmpty && !(nav.place == .search && nav.isSearching)
@@ -297,6 +306,8 @@ private struct TopButtons: View {
         .allowsHitTesting(shows)
         .accessibilityHidden(!shows)
         .animation(.smooth(duration: 0.22), value: shows)
+        .padding(.top, atEdge ? 12 : 0)
+        .onGeometryChange(for: Bool.self) { $0.frame(in: .global).minY < 8 } action: { atEdge = $0 }
     }
 }
 
@@ -708,8 +719,8 @@ enum DevTools {
                 // scroll:<points>: the page that's on top, that far down.
                 var top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController
                 while let next = top?.presentedViewController { top = next }
-                func list(_ v: UIView) -> [UIScrollView] { (v as? UIScrollView).map { [$0] } ?? v.subviews.flatMap(list) }
-                if let view = top?.view, let page = list(view).filter({ $0.window != nil }).max(by: { $0.contentSize.height < $1.contentSize.height }) { page.setContentOffset(CGPoint(x: 0, y: Double(arg) ?? 0), animated: false) }
+                func list(_ v: UIView) -> [UIScrollView] { v.isHidden || v.alpha == 0 ? [] : (v as? UIScrollView).map { [$0] } ?? v.subviews.flatMap(list) }
+                if let view = top?.view, let window = view.window, let page = list(view).last(where: { $0.contentSize.height > $0.bounds.height && $0.convert($0.bounds, to: window).intersects(window.bounds.insetBy(dx: 40, dy: 40)) }) { page.setContentOffset(CGPoint(x: 0, y: (Double(arg) ?? 0) - page.adjustedContentInset.top), animated: false) }
             case "back": nav.back()
             case "wait": try? await Task.sleep(for: .seconds(Double(arg) ?? 1))
             // shot:/tmp/a — asks whoever drives it for a picture: puts down /tmp/a.want and goes on once that's gone.

@@ -1,0 +1,42 @@
+{
+ "genres": {
+  "Adventure": "Abenteuer",
+  "Comedy": "Komödie",
+  "Family": "Familie",
+  "Crime": "Krimi",
+  "Mystery": "Mystery",
+  "Documentary": "Dokumentation",
+  "Science Fiction": "Science-Fiction",
+  "Fantasy": "Fantasy",
+  "Animation": "Animation",
+  "Romance": "Romanze",
+  "Science": "Wissenschaft"
+ },
+ "season": "Staffel 1",
+ "summaries": {
+  "101": "Hoch in den Bergen stellen sich eine Hirtin und ihr Hund alten Geistern, damit der Kreislauf des Lebens weitergeht. Als der lange Winter nicht enden will, steigen die beiden in den Nebel, um den Frühling zu wecken.",
+  "102": "In einer Welt, in der die Energie knapp ist, bricht ein verarmter alter Mann in eine Batteriefabrik ein. Drinnen trifft er auf einen tödlichen Wachroboter und muss um das eine kämpfen, wofür er gekommen ist.",
+  "103": "Eine laute Gruppe Jugendlicher trifft auf einem Schulausflug in den Wäldern Britanniens auf ein Dorf friedlicher Pilzwesen. Sie sind weniger friedlich, als sie aussehen.",
+  "104": "Auf einer verlassenen Insel ist das Schaf Franck lebensmüde. Dann trifft es Victor, einen schrulligen Vertreter, der ihm das Geschenk seines Lebens anbietet: jedes Leben, das es je wollte.",
+  "105": "Die einsame junge Sintel findet ein verletztes Drachenjunges und pflegt es gesund. Als ein grosser Drache es fortträgt, macht sie sich auf eine Suche, die sie um die ganze Welt führt und alles von ihr verlangt.",
+  "106": "Im Amsterdam der Zukunft trifft sich eine Gruppe von Kämpfern und Wissenschaftlern in der Oude Kerk. Sie stellen einen entscheidenden Moment der Vergangenheit nach, um die Welt vor zerstörerischen Robotern zu retten.",
+  "107": "Angetrieben von Koffein rennt eine junge Frau durch die bittersüssen Erinnerungen an ihre letzte Beziehung.",
+  "108": "Einem riesigen Hasen mit noch grösserem Herzen verderben drei freche Nager den friedlichen Morgen. Es folgt eine sorgfältig geplante Lektion in Sachen Benehmen.",
+  "109": "Proog führt den jungen Emo durch die Maschine, eine seltsame und scheinbar endlose Welt aus Kabeln, Treppen und Türen. Emo ist nicht so sicher, dass es irgendetwas davon gibt.",
+  "110": "Eine maskierte Gestalt geht in den Kellern der Pariser Oper um. Sie will die junge Sängerin Christine zum Star machen, koste es, was es wolle.",
+  "111": "Auf dem Jahrmarkt einer kleinen Stadt zeigt ein Schausteller einen Schlafwandler, der in die Zukunft sieht. Dann stirbt der Erste genau so, wie er es vorausgesagt hat.",
+  "112": "Ein Bauer verliebt sich in eine Frau aus der Stadt, die ihn überredet, seine Frau loszuwerden. Auf dem See bringt er es nicht über sich, und ein Tag in der grossen Stadt gibt den beiden noch eine Chance.",
+  "113": "Als Kind bekam der Sohn eines Adligen ein Grinsen, das nie mehr aus seinem Gesicht weicht. Jahre später ist er der Star einer Wanderbühne, bis sein Name am Hof ans Licht kommt.",
+  "114": "Professor Maboul fliegt mit einer selbst gebauten Maschine zum Nordpol, an Sternbildern vorbei und durch Schneestürme. Am Ende der Reise wartet ein Riese aus Eis auf ihn.",
+  "115": "Winsor McCay wettet, dass er einen Dinosaurier zum Leben erwecken kann. Dann kommt Gertie aus ihrer Höhle, frisst einen Baum und tut meistens, was man ihr sagt.",
+  "200": "Koro, das Lama, lebt in Patagonien und will immer nur eines: über eine Strasse, an einem Zaun vorbei oder die letzten Beeren fressen, bevor ein Pinguin es tut. Es läuft nie wie geplant.",
+  "300": "Von der trockensten Wüste der Erde bis an den Rand des sichtbaren Universums: Die Videoreihe der Europäischen Südsternwarte begleitet die Menschen und Teleskope, die den Südhimmel beobachten.",
+  "400": "Was das Weltraumteleskop Hubble diesmal gesehen hat, und wie: Nebel, Sternhaufen und Galaxien, die zusammenstossen, erklärt von den Leuten, die mit den Bildern arbeiten.",
+  "500": "Niemand kennt das Gesicht von Fantômas, dem Meister der Verkleidung, der Paris in Atem hält. Inspektor Juve und der Journalist Fandor sind hinter ihm her, immer einen Schritt zu spät.",
+  "210": "Koro hat Mühe, eine scheinbar leere Strasse zu überqueren.",
+  "211": "Koro trifft auf einen Zaun mit Sinn für Humor, und dahinter gibt es sehr leckere Beeren.",
+  "212": "Koro und der Pinguin Oti streiten sich um die letzten roten Beeren eines langen Winters in Patagonien.",
+  "510": "Einer Prinzessin wird im Hotelzimmer der Schmuck gestohlen. Die einzige Spur ist eine Visitenkarte, auf der ein Name erscheint: Fantômas.",
+  "511": "Juve und Fandor folgen einer Bande durch Paris, von der Métro bis in die Weinkeller von Bercy."
+ }
+}

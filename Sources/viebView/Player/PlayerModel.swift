@@ -1141,6 +1141,9 @@ final class PlayerModel {
         troubleTask?.cancel(); troubleSince = nil; rescues = 0; waitsForServer = false
         autoStarts = 0
         Ahead.shared.letGo()
+        if copy == nil, problem == nil, case .direct = mode, let active, let file = active.file, let item, let media, let client, let (part, _, _) = pieces(active.part), let url = client.fileURL(item, media: media, part: part) {
+            Kept.shared.keep(file, Kept.key(item, media, part, url))
+        }
         stopReporting()
         engine.pause()
         // Long paused, the position was already told; telling it again could undo watching on elsewhere.
@@ -1604,7 +1607,7 @@ final class PlayerModel {
             input.soft = decodesHere
             return Plan(input: input, mode: .direct)
         }
-        let file = Ahead.shared.file(for: url) ?? NetworkFile(url: url, headers: client.headers)
+        let file = Kept.shared.file(Kept.key(item, media, part, url), url: url, headers: client.headers) ?? Ahead.shared.file(for: url) ?? NetworkFile(url: url, headers: client.headers)
         let wanted = n == partNow ? demuxerIndex(audio) : audio?.index
         var input = Engine.Input(id: UUID(), source: file, hint: "file." + (part.container ?? media.container ?? url.pathExtension), startsAt: nil) { d in Self.choose(d, audio: wanted) }
         input.from = partStart(n)

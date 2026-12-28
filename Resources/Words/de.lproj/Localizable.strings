@@ -100,6 +100,7 @@
 "6 Months" = "6 Monaten";
 "A device" = "Ein Gerät";
 "A few episodes have played in a row. The next one starts when you say so." = "Ein paar Folgen liefen hintereinander. Die nächste startet, wenn du es sagst.";
+"A film you’ve just closed starts again at once: what was already loaded stays for ten minutes." = "Ein Film, den du gerade geschlossen hast, startet sofort wieder: Was schon geladen war, bleibt zehn Minuten da.";
 "A piece didn’t arrive completely." = "Ein Stück ist nicht ganz angekommen.";
 "A scene comes with the credits" = "Im Abspann kommt noch eine Szene";
 "A short welcome for whoever opens viebView for the first time. You can see it again from General." = "Ein kurzes Willkommen für alle, die viebView zum ersten Mal öffnen. Unter «Allgemein» kannst du es nochmals ansehen.";
@@ -700,6 +701,7 @@
 "Oldest First" = "Älteste zuerst";
 "Oldest first" = "Älteste zuerst";
 "On %@" = "Auf %@";
+"On an iPhone that folds, viebView uses the whole inner display, and a film plays whichever way you hold it." = "Auf einem faltbaren iPhone nutzt viebView das ganze innere Display, und ein Film läuft, wie auch immer du es hältst.";
 "On Each Device" = "Pro Gerät";
 "On iPhone and iPad the cards in the settings are plain, without an outline, as in Apple’s own." = "Auf iPhone und iPad sind die Karten in den Einstellungen schlicht und ohne Rand, wie bei Apple.";
 "On iPhone and iPad, a server on the internet without encryption (http) couldn’t be reached." = "Auf iPhone und iPad war ein Server im Internet ohne Verschlüsselung (http) nicht erreichbar.";

@@ -2,6 +2,35 @@ import Foundation
 
 /// What plays next, begun before it's asked for: once the next episode is announced, its details are fetched and the start of its file
 /// loads, a few megabytes, so it can begin at once. Kept for a few minutes; what isn't taken by then is let go.
+///
+/// And what was closed just now stays for a while, with all that's loaded of it: opened again, it goes on without the server.
+@MainActor final class Kept {
+    static let shared = Kept()
+    private var kept: (key: String, file: NetworkFile, at: Date)?
+    private var task: Task<Void, Never>?
+    private static var lasts: TimeInterval { 600 }
+
+    static func key(_ item: Item, _ media: Media, _ part: Part, _ url: URL) -> String { "\(item.id) \(media.id) \(part.id) \(PartAccess.plain(url).path)" }
+
+    func keep(_ file: NetworkFile, _ key: String) {
+        letGo()
+        // It may take up to two gigabytes. Not when they're needed.
+        guard file.failure == nil, file.length > 0, Storage.free > 4 << 30 else { return }
+        kept = (key, file, Date())
+        if AppInfo.isDriven { print("KEPT \(Int((file.loadedShares.reduce(0) { $0 + $1.upperBound - $1.lowerBound }) * Double(file.length)) >> 20) MB") }
+        task = Task { try? await Task.sleep(for: .seconds(Self.lasts)); if !Task.isCancelled { letGo() } }
+    }
+    /// For whoever opens it again. Something else takes its place.
+    func file(_ key: String, url: URL, headers: [String: String]) -> NetworkFile? {
+        guard let kept else { return nil }
+        defer { letGo() }
+        guard kept.key == key, Date().timeIntervalSince(kept.at) < Self.lasts, let file = NetworkFile(goingOn: kept.file, url: url, headers: headers) else { return nil }
+        if AppInfo.isDriven { print("KEPT taken after \(Int(Date().timeIntervalSince(kept.at))) s") }
+        return file
+    }
+    func letGo() { task?.cancel(); task = nil; kept = nil }
+}
+
 @MainActor final class Ahead {
     static let shared = Ahead()
     private struct Waiting { var item: Item; var file: NetworkFile?; var url: URL?; var at: Date }

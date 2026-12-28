@@ -13,7 +13,9 @@ import SwiftUI
     /// Which way a swipe has turned it. Nil: the way the phone is held.
     private(set) var chosen: UIInterfaceOrientationMask?
     /// On its way to lying sideways, or there: until then there's nothing to show in the upright shape.
-    var expectsSideways: Bool { !Self.isAllowed || chosen == .landscape }
+    var expectsSideways: Bool { Self.turns && (!Self.isAllowed || chosen == .landscape) }
+    /// Not a folding iPhone that's open: there a film has room whichever way it's held.
+    private static var turns: Bool { Platform.isHandset && Room.shared.isSmall }
 
     private let motion = CMMotionManager()
     private var watching: Task<Void, Never>?
@@ -44,12 +46,15 @@ import SwiftUI
         watching?.cancel(); watching = nil
         asking?.cancel()
         motion.stopAccelerometerUpdates()
-        turn(.allButUpsideDown, to: Self.isAllowed && chosen != .landscape ? nil : .portrait)
+        turn(.allButUpsideDown, to: !Self.turns || Self.isAllowed && chosen != .landscape ? nil : .portrait)
     }
+
+    /// Folded or unfolded in the middle of a film.
+    func unfolded() { if Platform.isHandset, PlayerModel.shared.isFull { chosen = nil; settle() } }
 
     /// Up on the picture: the other way round. Only with the lock on: without it, turning the phone does that.
     func swiped() {
-        guard Self.isAllowed, lock != .off, let scene else { return }
+        guard Self.turns, Self.isAllowed, lock != .off, let scene else { return }
         chosen = scene.effectiveGeometry.interfaceOrientation.isLandscape ? .portrait : .landscape
         Haptics.tap()
         settle()
@@ -59,7 +64,7 @@ import SwiftUI
 
     /// The way it should be now. Asked in the middle of another change the system sometimes lets it drop: then again.
     private func settle() {
-        let wanted: UIInterfaceOrientationMask? = Self.isAllowed ? chosen : .landscape
+        let wanted: UIInterfaceOrientationMask? = !Self.turns || Self.isAllowed ? chosen : .landscape
         turn(wanted ?? .allButUpsideDown, to: wanted)
         asking?.cancel()
         guard let wanted else { return }
