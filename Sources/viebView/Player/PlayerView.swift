@@ -1268,6 +1268,9 @@ private struct Controls: View {
                         middleButton("forward.end.fill", size: 26, label: L("Next"), enabled: player.nextEpisode != nil) { player.playNext() }
                     }
                 }
+                // Beside the playback details, not on them.
+                .offset(x: Platform.isPhone && player.showsStats && size.width > size.height ? (insets.leading - insets.trailing + 20 + StatsPanel.width) / 2 : 0)
+                .animation(.smooth(duration: 0.3), value: player.showsStats)
                 // Out of the way of the preview while looking for a spot.
                 .opacity(chrome.scrub == nil && !chrome.insights && !covered ? 1 : 0).allowsHitTesting(chrome.scrub == nil && !chrome.insights && !covered)
                 .animation(.easeOut(duration: 0.2), value: chrome.scrub == nil && !chrome.insights && !covered)
@@ -1514,7 +1517,7 @@ private struct StatsPanel: View {
                 PerformanceGraph(samples: player.samples, isLocal: player.copy != nil).padding(.top, Platform.isPhone ? 5 : 10)
             }
         }
-        .frame(width: Platform.isPhone ? 300 : 440, alignment: .leading)
+        .frame(width: Self.width - (Platform.isPhone ? 20 : 28), alignment: .leading)
         .font(.system(size: Platform.isPhone ? 9.5 : 11.5, design: .monospaced))
         .foregroundStyle(.white.opacity(0.9))
         .padding(.horizontal, Platform.isPhone ? 10 : 14).padding(.vertical, Platform.isPhone ? 9 : 14)
@@ -1530,6 +1533,8 @@ private struct StatsPanel: View {
         }
     }
     private static let close: CGFloat = Platform.isPhone ? 24 : 20
+    /// All of it, with its edges.
+    static let width: CGFloat = Platform.isPhone ? 320 : 468
     private func row(_ title: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(title).foregroundStyle(.white.opacity(0.55)).frame(width: PerformanceGraph.labels, alignment: .trailing)
@@ -3984,7 +3989,7 @@ private struct SidePanel: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         if Platform.isPhone {
-            content.clipShape(shape).background(Self.dark.opacity(0.97), in: shape).overlay { shape.strokeBorder(.white.opacity(0.08)) }
+            content.clipShape(shape).background(Self.dark, in: shape).overlay { shape.strokeBorder(.white.opacity(0.08)) }
         } else {
             content.glassEffect(.regular, in: shape)
         }

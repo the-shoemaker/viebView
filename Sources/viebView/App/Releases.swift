@@ -21,13 +21,16 @@ struct Release: Identifiable {
     static var latest: Release { all[0] }
 
     static let all = [
-        Release(version: "1.21.3", day: (2026, 12, 28), time: (15, 6), headline: L("Everything They’re In"), groups: [
+        Release(version: "1.21.3", day: (2026, 12, 28), time: (16, 1), headline: L("Everything They’re In"), groups: [
             .init(kind: .new, notes: [
                 L("Actors and everyone else have a menu: shuffle what you have with them, or request everything that’s missing in one go. You tick what you want first."),
                 L("Watching again: when you play a show or season you’ve seen, you can restart it from there or the whole show from the beginning. The same choices are in the menus of shows, seasons and episodes."),
                 L("Libraries can be switched off and on again from their menu on the page with all libraries."),
+                L("The playback details stay on the picture when the controls go, so you can watch them while the film plays. They have their own button to close them."),
             ]),
             .init(kind: .better, notes: [
+                L("The player’s settings on iPhone: held sideways they’re a panel with the list and the options next to each other, upright a sheet that shows all of it at once. Plain dark, with bigger rows."),
+                L("The player’s controls stay as long as you’re touching or pointing at them."),
                 L("The row of a season’s episodes is calmer: which episode it is stands large below the picture, then its title. The length is small in the corner of the picture."),
                 L("The outline around the episode you’re at lies right on its picture and follows its corners."),
                 L("Pictures in rows are loaded before you swipe to them."),
@@ -36,6 +39,9 @@ struct Release: Identifiable {
                 L("Presses feel the same everywhere on iPhone: every button and card is felt, and choosing something feels different from opening it."),
             ]),
             .init(kind: .fixed, notes: [
+                L("With insights open on iPhone, the player’s buttons underneath still moved when you touched them."),
+                L("The skip button lay on top of the insights panel."),
+                L("“Cancel Download” sometimes did nothing while the download was counting along."),
                 L("Cancelling a download no longer makes its button jump."),
                 L("On iPhone libraries flickered when you held them down and let go."),
             ]),

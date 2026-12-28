@@ -21,7 +21,8 @@ enum DevTools {
     /// Saves a picture of our own window. Needs no screen recording permission.
     @MainActor static func photograph(to path: String, key: Bool = false) {
         let other = NSApp.orderedWindows.first { $0.isVisible && $0 !== window && !String(describing: type(of: $0)).contains("Popover") }
-        guard let found = key ? (other ?? NSApp.keyWindow) : window else { print("no window"); return }
+        let popover = path.contains("/pop-") ? NSApp.windows.first { $0.isVisible && String(describing: type(of: $0)).contains("Popover") } : nil
+        guard let found = popover ?? (key ? (other ?? NSApp.keyWindow) : window) else { print("no window"); return }
         let window = found.attachedSheet ?? found
         typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
         guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"),
