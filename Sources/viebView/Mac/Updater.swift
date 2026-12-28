@@ -64,7 +64,7 @@ final class Updater: NSObject, SPUUpdaterDelegate, @preconcurrency SPUStandardUs
 
     nonisolated func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
         let version = item.displayVersionString
-        MainActor.assumeIsolated { available = version }
+        MainActor.assumeIsolated { available = version; lastChecked = Date() }
     }
     nonisolated func updaterDidNotFindUpdate(_ updater: SPUUpdater) { MainActor.assumeIsolated { available = nil } }
     nonisolated func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {

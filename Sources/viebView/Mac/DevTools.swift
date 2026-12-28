@@ -31,6 +31,24 @@ enum DevTools {
         try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
     }
 
+    @MainActor private static var sparkleWindows: [NSWindow] { NSApp.windows.filter { $0.isVisible && ($0.windowController.map { NSStringFromClass(type(of: $0)).hasPrefix("SU") } ?? false || String(describing: type(of: $0)).contains("Alert")) } }
+    /// From now on no window comes to the front and the app isn't activated, whoever asks for it.
+    @MainActor private static func keepBehind() {
+        guard !behind else { return }
+        behind = true
+        func swap(_ type: AnyClass, _ one: Selector, _ other: Selector) { if let a = class_getInstanceMethod(type, one), let b = class_getInstanceMethod(type, other) { method_exchangeImplementations(a, b) } }
+        swap(NSWindow.self, #selector(NSWindow.makeKeyAndOrderFront(_:)), #selector(NSWindow.comeBehind(_:)))
+        swap(NSApplication.self, #selector(NSApplication.activate(ignoringOtherApps:)), #selector(NSApplication.stayBehind(_:)))
+        swap(NSApplication.self, #selector(NSApplication.activate as (NSApplication) -> () -> Void), #selector(NSApplication.stayBehind as (NSApplication) -> () -> Void))
+    }
+    @MainActor private static var behind = false
+    @MainActor private static func picture(of window: NSWindow, to path: String) {
+        typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"),
+              let image = unsafeBitCast(symbol, to: Capture.self)(.null, 1 << 3, UInt32(window.windowNumber), 1)?.takeRetainedValue() else { print("no picture"); return }
+        try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+    }
+
     /// The number written into each frame of the test film, as 14 black or white fields across the middle; -1: no picture.
     @MainActor static func numbered(_ player: PlayerModel) -> Int {
         typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
@@ -1079,6 +1097,15 @@ enum DevTools {
                         try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: parts.dropFirst().joined(separator: ":")))
                     }
                 }
+            // Sparkle's windows, without them ever coming to the front: update, updshot:<path>, updpress:<button's text>, updstate.
+            case "update": keepBehind(); Updater.shared.start(); Updater.shared.check()
+            case "updshot":
+                for (n, window) in sparkleWindows.enumerated() { picture(of: window, to: parts.dropFirst().joined(separator: ":").replacingOccurrences(of: ".png", with: n == 0 ? ".png" : "-\(n).png")) }
+            case "updpress":
+                func buttons(_ v: NSView) -> [NSButton] { (v as? NSButton).map { [$0] } ?? v.subviews.flatMap(buttons) }
+                let wanted = arg.replacingOccurrences(of: "_", with: " "), all = sparkleWindows.compactMap(\.contentView).flatMap(buttons)
+                if let one = all.first(where: { $0.title == wanted }) { one.performClick(nil) } else { print("UPDATE no button", wanted, all.map(\.title)) }
+            case "updstate": print("UPDATE available", Updater.shared.available ?? "-", "checking", Updater.shared.isChecking, "problem", Updater.shared.problem ?? "-", "windows", sparkleWindows.map { "\($0.title) \($0.frame.size)" })
             case "keyshot": photograph(to: parts.dropFirst().joined(separator: ":"), key: true)
             case "popshot":
                 // The open popover alone: it's a window of its own.
@@ -1241,5 +1268,13 @@ enum DevTools {
         }
         RunLoop.main.add(timer!, forMode: .common)
     }
+}
+
+private extension NSWindow {
+    @objc func comeBehind(_ sender: Any?) { orderBack(sender) }
+}
+private extension NSApplication {
+    @objc func stayBehind(_ ignoring: Bool) {}
+    @objc func stayBehind() {}
 }
 #endif
