@@ -21,7 +21,12 @@ enum FormerApp {
     private static func copyFolder() {
         let files = FileManager.default, support = files.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let old = support.appendingPathComponent("GlassFin"), new = support.appendingPathComponent(AppInfo.folder), half = support.appendingPathComponent(AppInfo.folder + ".part")
-        guard files.fileExists(atPath: old.path), !files.fileExists(atPath: new.path) else { return }
+        guard files.fileExists(atPath: old.path) else { return }
+        // Test copies use the same folder and leave empty ones behind. Those mustn't keep the downloads from coming along.
+        if let all = files.enumerator(at: new, includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles) {
+            for case let url as URL in all where (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory != true { return }
+            try? files.removeItem(at: new)
+        }
         try? files.removeItem(at: half)
         // Under its name only once it's whole: stopped halfway, the next start begins again.
         if (try? files.copyItem(at: old, to: half)) != nil { try? files.moveItem(at: half, to: new) }
