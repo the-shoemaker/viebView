@@ -4,7 +4,7 @@
 
 <p align="center">
   <b>A native Mac player for the films and shows on your own Plex or Jellyfin server.</b><br>
-  Free and open source. The iPhone app follows in the App Store.
+  Free and open source. The iPhone and iPad app follows in the App Store.
 </p>
 
 <p align="center">
