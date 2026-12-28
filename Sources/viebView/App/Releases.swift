@@ -21,6 +21,12 @@ struct Release: Identifiable {
     static var latest: Release { all[0] }
 
     static let all = [
+        Release(version: "1.22.0", day: (2026, 12, 28), time: (19, 0), headline: L("Keeps Itself Up to Date"), groups: [
+            .init(kind: .new, notes: [
+                L("On the Mac viebView looks for new versions by itself, if you let it, and installs them. Never in the middle of a film: it waits until you close the player."),
+                L("“Check for Updates…” is in the viebView menu, and the switches for it are in About."),
+            ]),
+        ]),
         Release(version: "1.21.3", day: (2026, 12, 28), time: (16, 1), headline: L("Everything They’re In"), groups: [
             .init(kind: .new, notes: [
                 L("Actors and everyone else have a menu: shuffle what you have with them, or request everything that’s missing in one go. You tick what you want first."),
@@ -149,7 +155,7 @@ struct Release: Identifiable {
                 "In full screen the strip beside the camera is one plain colour, and the page comes out of that same colour below it. No more second shade over the sidebar.",
             ]),
             .init(kind: .fixed, notes: [
-                "Some files that a Plex server refuses to hand out, such as one Severance episode, loaded forever. They now play as the original.",
+                "Some files that a Plex server refuses to hand out loaded forever. They now play as the original.",
                 "No film waits without an end any more: if nothing comes in, viebView tries a new connection, a converted version and another server by itself, and then says so.",
                 "Jumping or changing the sound while a film was still opening could leave it loading forever.",
                 "Space showed its sign, but the film played on while the next episode was being counted down. Playing and pausing now always act on the film itself. Return starts the next episode, and so does Space once this one is over.",
@@ -413,7 +419,7 @@ struct Release: Identifiable {
             .init(kind: .fixed, notes: [
                 "On the iPhone, the bar in the player stays where it is when the episodes or chapters open, instead of sliding down to the edge of the screen.",
                 "No more blue box behind the AirPlay symbol on the iPhone.",
-                "Seerr stays linked to your own server: test runs of the app had written over it. If it’s still right on another device, it comes back by itself; otherwise link it once more under Requests.",
+                "Seerr stays linked to your own server. If the link was lost, it comes back from your other devices by itself; otherwise link it once more under Requests.",
             ]),
         ]),
         Release(version: "1.9.0", day: (2026, 12, 21), time: (10, 28), headline: "Hand in Hand", groups: [

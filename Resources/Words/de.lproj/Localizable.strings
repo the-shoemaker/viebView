@@ -110,8 +110,8 @@
 "about %@" = "etwa %@";
 "about %@ GB an hour" = "etwa %@ GB pro Stunde";
 "about %lld MB an hour" = "etwa %lld MB pro Stunde";
-"About leads to Privacy, which says what viebView keeps and who it talks to, to Acknowledgements with the licences, and to Help and Feedback. The two newest versions are right there, all others on a page of their own." = "«Infos» führt zum Datenschutz, der sagt, was viebView behält und mit wem es spricht, zu «Mitwirkende und Lizenzen» und zu «Hilfe und Feedback». Die zwei neusten Versionen stehen gleich dort, alle anderen auf einer eigenen Seite.";
-"About shows the big logo again." = "«Infos» zeigt wieder das grosse Logo.";
+"About leads to Privacy, which says what viebView keeps and who it talks to, to Acknowledgements with the licences, and to Help and Feedback. The two newest versions are right there, all others on a page of their own." = "«Über» führt zum Datenschutz, der sagt, was viebView behält und mit wem es spricht, zu «Mitwirkende und Lizenzen» und zu «Hilfe und Feedback». Die zwei neusten Versionen stehen gleich dort, alle anderen auf einer eigenen Seite.";
+"About shows the big logo again." = "«Über» zeigt wieder das grosse Logo.";
 "About viebView" = "Über viebView";
 "about.title" = "Infos";
 "Accent Color" = "Akzentfarbe";
@@ -520,6 +520,7 @@
 "Just watch on: it takes a few minutes with people talking." = "Schau einfach weiter: Es braucht ein paar Minuten, in denen gesprochen wird.";
 "Just Watched" = "Gerade gesehen";
 "Keep Watching" = "Weiterschauen";
+"Keeps Itself Up to Date" = "Hält sich selbst aktuell";
 "Keyboard" = "Tastatur";
 "Keyboard shortcuts" = "Tastenkürzel";
 "L" = "L";
@@ -705,6 +706,7 @@
 "On iPhone the title stays in sight while a half of the card on Home opens up, and only grows or shrinks." = "Auf dem iPhone bleibt der Titel sichtbar, während eine Hälfte der Karte auf der Startseite aufgeht, und wird nur grösser oder kleiner.";
 "On the card with a film and a show, the show is always the lower of the two, on a wide card the right one." = "Auf der Karte mit einem Film und einer Serie steht die Serie immer unten, auf einer breiten Karte rechts.";
 "On the Mac the player sometimes stayed on the screen after it was closed, empty and with controls that did nothing." = "Auf dem Mac blieb der Player nach dem Schliessen manchmal stehen, leer und mit Tasten, die nichts taten.";
+"On the Mac viebView looks for new versions by itself, if you let it, and installs them. Never in the middle of a film: it waits until you close the player." = "Auf dem Mac sucht viebView selbst nach neuen Versionen, wenn du es erlaubst, und installiert sie. Nie mitten im Film: Es wartet, bis du den Player schliesst.";
 "On the Mac, Quit viebView is a button at the top of About." = "Auf dem Mac ist «viebView beenden» eine Taste zuoberst unter «Über».";
 "On Their Way" = "Unterwegs";
 "On this device" = "Auf diesem Gerät";
@@ -1372,5 +1374,6 @@
 "“%@” is offline. Your internet works. This goes on by itself as soon as the server is back." = "«%@» ist offline. Dein Internet geht. Sobald der Server zurück ist, geht es von selbst weiter.";
 "“%@” would like your accounts" = "«%@» möchte deine Konten";
 "“Cancel Download” sometimes did nothing while the download was counting along." = "«Download abbrechen» tat manchmal nichts, während der Download weiterzählte.";
+"“Check for Updates…” is in the viebView menu, and the switches for it are in About." = "«Nach Updates suchen …» steht im Menü «viebView», und die Schalter dafür sind unter «Über».";
 "★ 3 and Up" = "★ ab 3";
 "★ 4 and Up" = "★ ab 4";
