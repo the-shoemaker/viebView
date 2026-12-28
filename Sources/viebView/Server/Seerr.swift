@@ -203,7 +203,7 @@ final class Seerr {
     private(set) var requested = 0
 
     private init() {
-        if AppInfo.isDemo, let mock = ProcessInfo.processInfo.environment["VIEBVIEW_SEERR"] {
+        if AppInfo.isDemo, let mock = AppInfo.environment["VIEBVIEW_SEERR"] {
             credential = Credential(address: mock, method: .key, secret: "demo", user: "Alex", userID: 1)
             return
         }

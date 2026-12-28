@@ -415,7 +415,7 @@ final class PlayerModel {
     @ObservationIgnored private var overtaken = false
 
     /// While paused (or after coming back to the app), asks where the server thinks this is. Picks up there, or in the episode watched since.
-    private static let asksInDemo = ProcessInfo.processInfo.environment["VIEBVIEW_CATCHUP"] != nil
+    private static let asksInDemo = AppInfo.environment["VIEBVIEW_CATCHUP"] != nil
     func catchUp(force: Bool = false) async {
         guard let item, item.kind != .video, let client, isOpen, !isPlaying, !isStarting, !AppInfo.isDemo || Self.asksInDemo, force || Date().timeIntervalSince(caughtUpAt) > 8 else { return }
         caughtUpAt = Date()
@@ -1878,7 +1878,7 @@ final class PlayerModel {
         // The first second of a download runs fast (the network's buffers fill): so more caution than later.
         let rung = pick(Rung.steps(for: media, converting: mustConvert), under: max(kbps * 0.55, 300)) ?? Rung(kbps: 1500, height: 576)
         stats.switches += 1
-        if ProcessInfo.processInfo.environment["VIEBVIEW_SHOW"] != nil { print("early switch → \(rung.label) at \(time) measured \(kbps)") }
+        if AppInfo.environment["VIEBVIEW_SHOW"] != nil { print("early switch → \(rung.label) at \(time) measured \(kbps)") }
         guard let plan = convertedPlan(client, rung: rung, at: time) else { return }
         use(plan, at: time)
     }
@@ -1891,7 +1891,7 @@ final class PlayerModel {
         lastSwitch = Date()
         goodSince = nil
         stats.switches += 1
-        if ProcessInfo.processInfo.environment["VIEBVIEW_SHOW"] != nil { print("switch → \(target) urgent \(urgent) at \(time) ready \(engine.readyAhead)") }
+        if AppInfo.environment["VIEBVIEW_SHOW"] != nil { print("switch → \(target) urgent \(urgent) at \(time) ready \(engine.readyAhead)") }
         // Where the new one should begin: just past what's already here.
         let joint = max(time + 1, time + min(engine.readyAhead, urgent ? 2 : 6))
         let plan: Plan?

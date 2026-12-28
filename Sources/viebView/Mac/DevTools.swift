@@ -1,3 +1,4 @@
+#if DEV
 import AppKit
 import AVFoundation
 import Foundation
@@ -1240,3 +1241,4 @@ enum DevTools {
         RunLoop.main.add(timer!, forMode: .common)
     }
 }
+#endif

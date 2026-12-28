@@ -1,0 +1,26 @@
+# Build output (normally in ~/Library/Caches/viebView-build, never here)
+.build/
+.swiftpm/
+*.xcodeproj/
+xcuserdata/
+DerivedData/
+build/
+dist/
+out-cache/
+*.app
+*.zip
+*.dmg
+
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+
+# Never commit secrets
+*.p12
+*.p8
+*.cer
+*.mobileprovision
+.env
+*.private

@@ -30,6 +30,8 @@ targets:
       - path: ../Resources/Words
       - path: ../Resources/Licenses/LGPL-2.1.txt
         buildPhase: resources
+      - path: ../Resources/Licenses/viebView.txt
+        buildPhase: resources
     info:
       path: ${VIEBVIEW_BUILD_CACHE}/ios/Info.plist
       properties:
@@ -66,3 +68,7 @@ targets:
         "LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]": ["${VIEBVIEW_BUILD_CACHE}/ffmpeg-iphonesimulator/lib"]
         OTHER_LDFLAGS: [-lavfilter, -lavformat, -lavcodec, -lswresample, -lavutil, -ldav1d, -lz, -lbz2, -liconv]
         "ARCHS[sdk=iphonesimulator*]": arm64
+      configs:
+        # The demo and everything that drives it for tests (DevTools). Never in a release.
+        Debug:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG DEV

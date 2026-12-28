@@ -121,7 +121,7 @@ enum DownloadFiles {
     static let pictures = Storage.folder("Downloads/Pictures")
     static let list = directory.appendingPathComponent("downloads.json")
     /// A connection that drops costs one of these at most, whatever happens: each is a transfer of its own, and stays once it's here.
-    static let pieceSize: Int64 = (ProcessInfo.processInfo.environment["VIEBVIEW_PIECE"].flatMap { Int64($0) } ?? 64 << 10) << 10
+    static let pieceSize: Int64 = (AppInfo.environment["VIEBVIEW_PIECE"].flatMap { Int64($0) } ?? 64 << 10) << 10
 
     static func piece(_ n: Int) -> String { String(format: "p%05d", n) }
 

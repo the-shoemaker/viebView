@@ -41,7 +41,7 @@ extension BareClient {
 /// Plex's own trailers, as its apps show them: files the player here plays like any other. They come with a Plex sign-in.
 struct PlexTrailers: BareClient {
     static let serverID = "plex.tv"
-    private static var home: String { ProcessInfo.processInfo.environment["VIEBVIEW_TRAILERS"] ?? "https://metadata.provider.plex.tv" }
+    private static var home: String { AppInfo.environment["VIEBVIEW_TRAILERS"] ?? "https://metadata.provider.plex.tv" }
     let account: String
     var baseURL: String { Self.home }
     var serverID: String { Self.serverID }

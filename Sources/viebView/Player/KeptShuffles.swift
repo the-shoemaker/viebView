@@ -23,7 +23,7 @@ import Foundation
     private var entries: [String: Entry]
     /// Ended, and when: so the others end it too.
     private var ended: [String: Double]
-    private let folder = Storage.folder(AppInfo.isDemo ? "Demo-Shuffles" + (ProcessInfo.processInfo.environment["VIEBVIEW_DEVICE"] ?? "") : "Shuffles")
+    private let folder = Storage.folder(AppInfo.isDemo ? "Demo-Shuffles" + (AppInfo.environment["VIEBVIEW_DEVICE"] ?? "") : "Shuffles")
 
     private init() { entries = Self.kept; ended = Self.keptEnds }
     private static var keptEnds: [String: Double] { UserDefaults.standard.dictionary(forKey: Whose.key("shufflesEnded")) as? [String: Double] ?? [:] }

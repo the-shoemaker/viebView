@@ -1,3 +1,4 @@
+#if DEV
 import Foundation
 
 /// The steps of VIEBVIEW_SHOW that try out downloads, the same on every device.
@@ -92,3 +93,4 @@ enum DownloadSteps {
         return true
     }
 }
+#endif

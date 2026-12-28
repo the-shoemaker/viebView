@@ -1017,7 +1017,7 @@ final class Engine: @unchecked Sendable {
         withUnsafeBytes(of: (Float(soundSpeed), Int32(CMSampleBufferGetNumSamples(sample)))) { file.write(Data($0)) }
         file.write(data)
     }
-    private static let soundLog: FileHandle? = ProcessInfo.processInfo.environment["VIEBVIEW_SOUNDLOG"].flatMap { FileManager.default.createFile(atPath: $0, contents: nil) ? FileHandle(forWritingAtPath: $0) : nil }
+    private static let soundLog: FileHandle? = AppInfo.environment["VIEBVIEW_SOUNDLOG"].flatMap { FileManager.default.createFile(atPath: $0, contents: nil) ? FileHandle(forWritingAtPath: $0) : nil }
     private func finishQuickLocked() {
         if let rest = quick?.finish() { enqueueLocked(rest) }
         quick = nil

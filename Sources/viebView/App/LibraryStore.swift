@@ -108,7 +108,7 @@ final class LibraryStore {
     private let isDemo: Bool
 
     private init() {
-        let env = ProcessInfo.processInfo.environment
+        let env = AppInfo.environment
         isDemo = env["VIEBVIEW_SERVER"] != nil
         if let urls = env["VIEBVIEW_SERVER"] {
             // Development: servers without a Plex account (scripts/dev/mock-server.py), separated by commas.
@@ -224,7 +224,7 @@ final class LibraryStore {
         offlineChanged()
         watchForNews()
         Task { try? await Task.sleep(for: .seconds(4)); SettingsSync.shared.look() }
-        if isDemo, ProcessInfo.processInfo.environment["VIEBVIEW_SHOW"]?.hasPrefix("welcome") == true { phase = .signedOut; DevTools.showDemo() }
+        if isDemo, AppInfo.environment["VIEBVIEW_SHOW"]?.hasPrefix("welcome") == true { phase = .signedOut; DevTools.showDemo() }
         else if isDemo { Task { await openDemo() } }
         else if !isSignedIn { phase = .signedOut }
         else if phase != .ready {
@@ -903,7 +903,7 @@ final class LibraryStore {
     /// The plex.tv sign-in of the account itself, for services that sign in with Plex (Seerr).
     var plexAccountToken: String? { Self.mainToken ?? token }
     /// The plex.tv sign-in of whoever is watching: each user has a watchlist of their own.
-    var plexUserToken: String? { isDemo ? (ProcessInfo.processInfo.environment["VIEBVIEW_DISCOVER"] != nil ? "demo" : nil) : token }
+    var plexUserToken: String? { isDemo ? (AppInfo.environment["VIEBVIEW_DISCOVER"] != nil ? "demo" : nil) : token }
     var jellyfinClients: [JellyfinClient] { clients.values.compactMap { $0 as? JellyfinClient } }
 
     func loadUsers() async {
@@ -1059,7 +1059,7 @@ final class LibraryStore {
 
     private func openDemo() async {
         // Development: VIEBVIEW_JELLYFIN="name:password" turns the last demo server into a Jellyfin one.
-        if let login = ProcessInfo.processInfo.environment["VIEBVIEW_JELLYFIN"]?.split(separator: ":", omittingEmptySubsequences: false).map(String.init), login.count == 2,
+        if let login = AppInfo.environment["VIEBVIEW_JELLYFIN"]?.split(separator: ":", omittingEmptySubsequences: false).map(String.init), login.count == 2,
            let last = plexServers.last, let address = clients[last.id]?.baseURL {
             do {
                 let found = try await JellyfinAccount.signIn(address, name: login[0], password: login[1])

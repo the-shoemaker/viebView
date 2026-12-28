@@ -128,7 +128,11 @@ struct SettingsPage: View {
             .modifier(ShelfSheets(active: part == .home))
             .modifier(SettingsMotion())
         } else {
+            #if os(macOS)
+            PartAbout(AboutPage.app, page: id, updates: AboutPage.updates)
+            #else
             PartAbout(AboutPage.app, page: id)
+            #endif
         }
     }
 }

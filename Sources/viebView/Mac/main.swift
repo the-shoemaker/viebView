@@ -226,7 +226,10 @@ struct PlayerCommands: Commands {
     private var nav: Navigator { .shared }
 
     var body: some Commands {
-        CommandGroup(replacing: .appInfo) { Button("About viebView") { SettingsPart.about.open() } }
+        CommandGroup(replacing: .appInfo) {
+            Button("About viebView") { SettingsPart.about.open() }
+            if Updater.isPossible { Button("Check for Updates…") { Updater.shared.check() } }
+        }
         CommandGroup(replacing: .appSettings) { Button("Settings…") { SettingsPart.window.show() }.keyboardShortcut(",") }
         CommandGroup(replacing: .newItem) {}
         // While something plays, ⌘W in its window closes the player, not the window. In any other (the settings, say) it closes that one.

@@ -181,6 +181,15 @@ import Foundation
         all.append(PartEntry("Privacy", page: "about/privacy", also: "data, tracking, Datenschutz, Daten"))
         all.append(PartEntry("Acknowledgements", page: "about/credits", also: "credits, licences, licenses, open source, Lizenzen, Mitwirkende"))
         all.append(PartEntry("All Release Notes", page: "about/releases", also: "what’s new, changelog, news, versions, Neuigkeiten, Versionen, was ist neu"))
+        #if os(macOS)
+        if Updater.isPossible {
+            all.append(PartEntry("Updates", page: "about", also: "check for updates, new version, update now, upgrade, sparkle, nach Updates suchen, neue Version, aktualisieren", spot: "updates"))
+            all.append(PartEntry("Check Automatically", page: "about", section: "Updates", also: "automatic updates, look for updates by itself, auto update, automatisch nach Updates suchen", spot: "updates.automatic"))
+            all.append(PartEntry("Download and Install Automatically", page: "about", section: "Updates", also: "install updates by itself, automatic installation, Updates von selbst installieren, automatisch installieren", spot: "updates.installs"))
+        }
+        #endif
+        all.append(PartEntry("Website", page: "about", also: "homepage, web page, nsbmedia, Webseite, Internetseite", spot: "website"))
+        all.append(PartEntry("Source Code", page: "about", also: "github, open source, code, Quellcode, Quelltext", spot: "source"))
         all.append(PartEntry("Help and Feedback", page: "about", also: "support, contact, problem, Hilfe, Kontakt, melden", spot: "support"))
         #if os(macOS)
         all.append(PartEntry("Quit viebView", page: "about", also: "close, exit, beenden, schliessen", spot: "quit"))

@@ -602,6 +602,7 @@ private struct PlayerScreen: View {
 
 // MARK: - Test runs
 
+#if DEV
 /// Opens pages of the demo library for screenshots: VIEBVIEW_SHOW="library:1 item:101 play:101@30 …".
 enum DevTools {
     /// An address without the token in it, for printing.
@@ -610,7 +611,7 @@ enum DevTools {
     }
 
     @MainActor static func showDemo() {
-        guard AppInfo.isDemo, let steps = ProcessInfo.processInfo.environment["VIEBVIEW_SHOW"] else { return }
+        guard AppInfo.isDemo, let steps = AppInfo.environment["VIEBVIEW_SHOW"] else { return }
         // Line by line: whoever drives it waits for them.
         setvbuf(stdout, nil, _IOLBF, 0)
         Task { await run(steps.split(separator: " ").map(String.init)) }
@@ -758,3 +759,4 @@ enum DevTools {
         }
     }
 }
+#endif

@@ -250,6 +250,8 @@
 "Channels" = "Kanäle";
 "Chapter %lld" = "Kapitel %lld";
 "Chapters" = "Kapitel";
+"Check Automatically" = "Automatisch suchen";
+"Check for Updates…" = "Nach Updates suchen …";
 "Checked while viebView is open." = "Wird geprüft, solange viebView offen ist.";
 "Choose All" = "Alle wählen";
 "Choose None" = "Keine wählen";
@@ -291,6 +293,7 @@
 "Copy Title" = "Titel kopieren";
 "Couldn’t Load This" = "Laden nicht möglich";
 "Couldn’t Tell" = "Nicht eindeutig";
+"Couldn’t look for updates. Check the connection and try again." = "Die Suche nach Updates hat nicht geklappt. Prüfe die Verbindung und versuch es nochmals.";
 "Count on" = "Weiterzählen";
 "Countdown" = "Countdown";
 "Country" = "Land";
@@ -345,6 +348,7 @@
 "Download on Mobile Hotspots" = "Über mobile Hotspots laden";
 "Download Quality" = "Download-Qualität";
 "Download Settings…" = "Download-Einstellungen …";
+"Download and Install Automatically" = "Automatisch laden und installieren";
 "Download to watch without a connection" = "Laden, um es ohne Verbindung zu schauen";
 "Downloaded" = "Geladen";
 "Downloaded. You can watch it without a connection." = "Geladen. Du kannst es ohne Verbindung schauen.";
@@ -465,6 +469,7 @@
 "idle" = "Pause";
 "If there are hardly any shows or hardly any films to pick from, the other gets the whole card." = "Gibt es kaum Serien oder kaum Filme zur Auswahl, bekommt das andere die ganze Karte.";
 "If you connect Seerr, searches and requests go to it. Pictures of what it finds come from The Movie Database. If a sign-in page of yours stands before Seerr, it opens in the app, and what’s needed to get past it again is kept in the Keychain." = "Wenn du Seerr verbindest, gehen Suchen und Anfragen dorthin. Die Bilder zu den Treffern kommen von The Movie Database. Steht vor Seerr eine Anmeldeseite von dir, öffnet sie sich in der App, und was es braucht, um wieder daran vorbeizukommen, liegt im Schlüsselbund.";
+"If you let it, the app looks on GitHub once a day for a new version, and downloads it from there. GitHub sees your IP address and the version you have. With Check Automatically off, it only looks when you press the button, and it doesn’t look for news on nsbmedia.ch either." = "Wenn du es erlaubst, schaut die App einmal am Tag auf GitHub nach einer neuen Version und lädt sie von dort. GitHub sieht deine IP-Adresse und welche Version du hast. Ist «Automatisch suchen» aus, schaut sie nur, wenn du auf den Knopf drückst, und fragt auch nsbmedia.ch nicht nach Neuigkeiten.";
 "If you use Plex, signing in, finding your servers, Plex Home, the watchlist, online trailers and covers your server hasn’t got go through Plex’s own services. Plex’s privacy policy applies there. Many of those covers lie at The Movie Database." = "Wenn du Plex nutzt, laufen die Anmeldung, die Suche nach deinen Servern, Plex Home, die Watchlist, Online-Trailer und Cover, die deinem Server fehlen, über die Dienste von Plex. Dort gilt die Datenschutzerklärung von Plex. Viele dieser Cover liegen bei The Movie Database.";
 "If you watch several episodes in a row, closing the player brings you to the page of the one you’re at, no longer to the one you began with." = "Schaust du mehrere Folgen hintereinander, landest du beim Schliessen des Players auf der Seite der aktuellen Folge statt auf der, mit der du angefangen hast.";
 "In %@" = "In %@";
@@ -545,10 +550,12 @@
 "Lower" = "Nach unten";
 "Lowest First" = "Tiefste zuerst";
 "M" = "M";
+"MIT License, with parts under BSD style licenses" = "MIT License, Teile unter Lizenzen nach Art von BSD";
 "Machine translated" = "Maschinell übersetzt";
-"Made by the FFmpeg developers. It opens films, and decodes their sound, subtitles and the video formats this device can’t play by itself. Built from the unchanged source of version 9.1, without its GPL parts." = "Von den Entwicklern von FFmpeg. Es öffnet Filme und dekodiert ihren Ton, ihre Untertitel und die Videoformate, die dieses Gerät nicht selbst abspielen kann. Gebaut aus dem unveränderten Quelltext von Version 9.1, ohne die GPL-Teile.";
 "Made by Thomas G. Lane, and part of FFmpeg. This software is based in part on the work of the Independent JPEG Group." = "Von Thomas G. Lane, enthalten in FFmpeg. This software is based in part on the work of the Independent JPEG Group.";
 "Made by VideoLAN and the dav1d developers. It decodes AV1 on devices without hardware for it. Built from the unchanged source of version 1.5.5." = "Von VideoLAN und den Entwicklern von dav1d. Es dekodiert AV1 auf Geräten, die dafür keine Hardware haben. Gebaut aus dem unveränderten Quelltext der Version 1.5.5.";
+"Made by the FFmpeg developers. It opens films, and decodes their sound, subtitles and the video formats this device can’t play by itself. Built from the unchanged source of version 9.1, without its GPL parts. The source, and everything needed to put another version in its place, is with every release of viebView." = "Von den Entwicklern von FFmpeg. Es öffnet Filme und dekodiert ihren Ton, ihre Untertitel und die Videoformate, die dieses Gerät nicht selbst abspielen kann. Gebaut aus dem unveränderten Quelltext von Version 9.1, ohne die GPL-Teile. Der Quelltext und alles, um eine andere Version einzusetzen, liegt bei jeder Version von viebView bei.";
+"Made by the Sparkle developers. It finds and installs new versions of viebView. Version 2.11.1, only its texts are changed." = "Von den Entwicklern von Sparkle. Es findet und installiert neue Versionen von viebView. Version 2.11.1, nur die Texte sind angepasst.";
 "Made for this file" = "Für diese Datei gemacht";
 "Main" = "Hauptsprache";
 "Mark all %lld episodes of %@ as unwatched?" = "Alle %lld Folgen von %@ als ungesehen markieren?";
@@ -999,6 +1006,7 @@
 "Sound" = "Ton";
 "Sound and loudness" = "Ton und Lautheit";
 "Source" = "Quelle";
+"Source Code" = "Quellcode";
 "Space" = "Leertaste";
 "Specials" = "Specials";
 "Specials stay out of it." = "Specials sind nicht dabei.";
@@ -1066,6 +1074,7 @@
 "The name and password you use in Seerr." = "Name und Passwort, die du in Seerr benutzt.";
 "The name or password isn’t right." = "Name oder Passwort stimmt nicht.";
 "The names are trademarks of their owners." = "Die Namen sind Marken ihrer Inhaber.";
+"The new version is installed as soon as you close the player." = "Die neue Version wird installiert, sobald du den Player schliesst.";
 "The ones kept for your devices can’t be opened without one of them, and are let go. Your settings stay." = "Die für deine Geräte aufbewahrten lassen sich ohne eines davon nicht öffnen und werden aufgegeben. Deine Einstellungen bleiben.";
 "The other quality couldn’t be started." = "Die andere Qualität liess sich nicht starten.";
 "The other two are beside it: swipe to see them." = "Die anderen beiden sind daneben: Wisch, um sie zu sehen.";
@@ -1111,6 +1120,7 @@
 "The settings start with General, and About stands apart at the foot. The window can be any size." = "Die Einstellungen beginnen mit «Allgemein», und «Über» steht für sich ganz unten. Das Fenster kann jede Grösse haben.";
 "The sidebar of the settings on the Mac opens and closes, with the button beside the window’s buttons or ⌃⌘S. Drag its edge for the width you like, double-click it for the usual one. ⌘F takes you to the search from anywhere in there." = "Die Seitenleiste der Einstellungen auf dem Mac geht auf und zu, mit der Taste neben den Fenstertasten oder mit ⌃⌘S. Zieh an ihrem Rand für die Breite, die dir passt, ein Doppelklick stellt die übliche ein. ⌘F bringt dich dort von überall zur Suche.";
 "The sidebar’s entries fade away over a longer stretch, and just a little way under Settings." = "Die Einträge der Seitenleiste laufen über eine längere Strecke aus und nur ein kleines Stück unter «Einstellungen».";
+"The source code of this app is open. Made by the-shoemaker." = "Der Quellcode dieser App ist offen. Von the-shoemaker.";
 "The video can’t be decoded." = "Das Video lässt sich nicht dekodieren.";
 "The voices keep their pitch at every speed." = "Die Stimmen behalten bei jedem Tempo ihre Tonhöhe.";
 "The Whole Show" = "Die ganze Serie";
@@ -1179,6 +1189,7 @@
 "UP NEXT" = "ALS NÄCHSTES";
 "Up Next" = "Als Nächstes";
 "Up to %@ · %@" = "Bis zu %@ · %@";
+"Updates" = "Updates";
 "up to %lld" = "bis zu %lld";
 "Use a Cloudflare Service Token Instead" = "Stattdessen ein Cloudflare-Service-Token verwenden";
 "Use Quick Connect Instead" = "Stattdessen Quick Connect nutzen";
@@ -1231,6 +1242,7 @@
 "Watched. Click to mark as unwatched." = "Gesehen. Klick, um es als ungesehen zu markieren.";
 "Watching as %@" = "Du schaust als %@";
 "Watchlist" = "Watchlist";
+"Website" = "Website";
 "What It Shows" = "Was sie zeigt";
 "What neither the server nor the file marks is found by its sound: intros and credits by comparing two episodes, not on mobile data, and recaps by comparing with episodes you’ve watched on this device." = "Was weder Server noch Datei markieren, wird am Ton erkannt: Intros und Abspänne durch den Vergleich zweier Folgen, nicht über mobile Daten, und Rückblicke durch den Vergleich mit Folgen, die du auf diesem Gerät geschaut hast.";
 "What posters show" = "Was Poster zeigen";

@@ -7,6 +7,9 @@
 #   scripts/build.sh --clean    remove the build cache
 #   scripts/build.sh --test     build a copy for testing in the build cache, leave the installed one alone
 #   scripts/build.sh --quick    the same without optimising: seconds instead of minutes, not for measuring speed
+#   scripts/build.sh --release  build the copy for a release in the build cache: no tests in it, nothing installed or quit
+#
+# Test builds have the demo and DevTools.swift in them, the others don't. They look for no updates, unless VIEBVIEW_FEED names a feed for them.
 set -euo pipefail
 
 ROOT="${0:A:h:h}"
@@ -27,10 +30,38 @@ fi
 mkdir -p "$CACHE"
 "$ROOT/scripts/build-ffmpeg.sh"
 
+# A folder of its own for test builds, so that switching between the two doesn't compile everything again.
+SPM="$CACHE/spm"
+if [[ "${1:-}" == "--test" || "${1:-}" == "--quick" ]]; then export VIEBVIEW_DEV=1; SPM="$CACHE/spm-test"; else unset VIEBVIEW_DEV; fi
+# The versions in Package.resolved and no others. Without the keychain: on a Mac nobody sits at, its question would wait forever.
+SWIFT=(--package-path "$ROOT" --disable-keychain --force-resolved-versions)
+
+# A real certificate keeps Keychain access and permissions across rebuilds.
+IDENTITY="${VIEBVIEW_SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | grep -E 'Developer ID Application|Apple Development' | head -1 | awk '{print $2}' || true)}"
+# Sparkle, without what only sandboxed apps need, and without the dashes in its texts.
+#   sparkle <app> <folder the compiler left it in>
+sparkle() {
+  mkdir -p "$1/Contents/Frameworks"; rm -rf "$1/Contents/Frameworks/Sparkle.framework"
+  ditto "$2/Sparkle.framework" "$1/Contents/Frameworks/Sparkle.framework"
+  rm -rf "$1/Contents/Frameworks/Sparkle.framework/"{Versions/B/XPCServices,XPCServices}
+  "$ROOT/scripts/sparkle-words" "$1/Contents/Frameworks/Sparkle.framework" >/dev/null
+}
+sign() {
+  local inside="$1/Contents/Frameworks/Sparkle.framework" one
+  # Without a certificate macOS wouldn't let a hardened app load its own framework.
+  local how=(--force --sign "${IDENTITY:--}"); [[ -z "$IDENTITY" ]] || how+=(--options runtime)
+  for one in "$inside/Versions/B/Autoupdate" "$inside/Versions/B/Updater.app" "$inside" "$1"; do codesign $how "$one" 2>/dev/null || { codesign $how "$one"; return 1; }; done
+}
+# A test build must never offer the real releases as updates.
+feed() {
+  if [[ -n "${VIEBVIEW_FEED:-}" ]]; then plutil -replace SUFeedURL -string "$VIEBVIEW_FEED" "$1/Contents/Info.plist"
+  else plutil -remove SUFeedURL "$1/Contents/Info.plist" 2>/dev/null || true; fi
+}
+
 if [[ "${1:-}" == "--quick" ]]; then
   # Incremental, in a cache of its own; icon and Info.plist come from the last full test build.
   LOG="$CACHE/quick.log"; QUICK="$CACHE/quick/viebView.app"
-  if ! swift build --package-path "$ROOT" --scratch-path "$CACHE/spm-debug" > "$LOG" 2>&1; then
+  if ! swift build $SWIFT --scratch-path "$CACHE/spm-debug" > "$LOG" 2>&1; then
     sed 's/\x1b\[[0-9;]*m//g' "$LOG" | grep -E "error:" | sort -u | head -30; echo "✗ Build failed ($LOG)"; exit 1
   fi
   mkdir -p "$QUICK/Contents/MacOS"
@@ -40,18 +71,28 @@ if [[ "${1:-}" == "--quick" ]]; then
   cp "$CACHE/test/viebView.app/Contents/Info.plist" "$QUICK/Contents/Info.plist"
   cp "$CACHE/spm-debug/debug/viebView" "$QUICK/Contents/MacOS/viebView"
   vtool -set-build-version macos 26.0 "$(xcrun --sdk macosx --show-sdk-version)" -replace -output "$QUICK/Contents/MacOS/viebView" "$QUICK/Contents/MacOS/viebView" 2>/dev/null || true
-  codesign --force --sign "$(security find-identity -v -p codesigning 2>/dev/null | grep -E 'Developer ID Application|Apple Development' | head -1 | awk '{print $2}')" --options runtime "$QUICK" 2>/dev/null
+  sparkle "$QUICK" "$CACHE/spm-debug/debug"; feed "$QUICK"; sign "$QUICK"
   # The demo is an app of its own: with settings and a Keychain apart, a test can't touch the real one's.
   DEMO="$CACHE/quick/viebView Demo.app"
   rm -rf "$DEMO"; cp -Rc "$QUICK" "$DEMO"
   plutil -replace CFBundleIdentifier -string app.glassfin.demo "$DEMO/Contents/Info.plist"
-  codesign --force --sign "$(security find-identity -v -p codesigning 2>/dev/null | grep -E 'Developer ID Application|Apple Development' | head -1 | awk '{print $2}')" --options runtime "$DEMO" 2>/dev/null
+  sign "$DEMO"
   echo "✓ $QUICK"; exit 0
+fi
+
+# The newest entry of the release notes is the version.
+VERSION="$(sed -nE 's/.*Release\(version: "([^"]+)".*/\1/p' "$ROOT/Sources/viebView/App/Releases.swift" | head -1)"
+# Sparkle compares build numbers, not versions. Day and time (UTC) always rise, whatever a build is made from: a clone, a zip without history, a copy.
+BUILD="${VIEBVIEW_BUILD:-$(date -u +%y%m%d.%H%M)}"
+# Checked against the newest release all the same: with a wrong clock that one would be offered as an "update". Without a connection the build goes on.
+if [[ -z "${VIEBVIEW_DEV:-}" && -z "${VIEBVIEW_BUILD:-}" ]] && OUT="$(curl -fsL --max-time 10 "$(plutil -extract SUFeedURL raw "$ROOT/Resources/Info.plist")" 2>/dev/null)"; then
+  OUT="$(print -r -- "$OUT" | grep -oE '<sparkle:version>[0-9.]+' | grep -oE '[0-9.]+$' | sort -V | tail -1 || true)"
+  [[ -z "$OUT" || "$(print -l "$OUT" "$BUILD" | sort -V | tail -1)" == "$BUILD" ]] || { echo "✗ Build number $BUILD is lower than the newest release's, $OUT. Is this Mac's clock right?"; exit 1; }
 fi
 
 echo "› Compiling"
 LOG="$CACHE/build.log"
-if ! swift build --package-path "$ROOT" -c release --scratch-path "$CACHE/spm" > "$LOG" 2>&1; then
+if ! swift build $SWIFT -c release --scratch-path "$SPM" > "$LOG" 2>&1; then
   grep -E "error:" "$LOG" | sort -u | head -30
   echo "✗ Build failed (full log: $LOG)"
   exit 1
@@ -61,7 +102,7 @@ echo "› Assembling"
 STAGE="$CACHE/stage/viebView.app"
 rm -rf "$CACHE/stage"
 mkdir -p "$STAGE/Contents/MacOS" "$STAGE/Contents/Resources"
-cp "$CACHE/spm/release/viebView" "$STAGE/Contents/MacOS/viebView"
+cp "$SPM/release/viebView" "$STAGE/Contents/MacOS/viebView"
 strip -x "$STAGE/Contents/MacOS/viebView" 2>/dev/null || true
 # SwiftPM can record the deployment target as the SDK version; macOS then draws an older design.
 SDK="$(xcrun --sdk macosx --show-sdk-version)"
@@ -71,22 +112,27 @@ cp "$ROOT/Resources/Licenses/"* "$STAGE/Contents/Resources/"
 # English and German. Checked first: one wrong character in such a file, and none of its texts are found.
 plutil -lint -s "$ROOT/Resources/Words/"*.lproj/*.strings
 cp -R "$ROOT/Resources/Words/"*.lproj "$STAGE/Contents/Resources/"
-/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $(git -C "$ROOT" rev-list --count HEAD 2>/dev/null || echo 1)" "$STAGE/Contents/Info.plist"
-# The newest entry of the release notes is the version.
-/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(sed -nE 's/.*Release\(version: "([^"]+)".*/\1/p' "$ROOT/Sources/viebView/App/Releases.swift" | head -1)" "$STAGE/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" "$STAGE/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$STAGE/Contents/Info.plist"
 # Icon Composer file → layered Liquid Glass icon, plus an .icns for older places.
 xcrun actool "$ROOT/Resources/AppIcon.icon" --compile "$STAGE/Contents/Resources" --app-icon AppIcon --platform macosx \
   --minimum-deployment-target 26.0 --target-device mac --output-partial-info-plist "$CACHE/icon.plist" > "$CACHE/icon.log" 2>&1 \
   || { cat "$CACHE/icon.log"; exit 1; }
 
+sparkle "$STAGE" "$SPM/release"
+[[ -z "${VIEBVIEW_DEV:-}" ]] || feed "$STAGE"
+
 echo "› Signing"
-# A real certificate keeps Keychain access and permissions across rebuilds.
-IDENTITY="${VIEBVIEW_SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | grep -E 'Developer ID Application|Apple Development' | head -1 | awk '{print $2}' || true)}"
-codesign --force --sign "${IDENTITY:--}" --options runtime "$STAGE"
+sign "$STAGE"
 
 if [[ "${1:-}" == "--test" ]]; then
   rm -rf "$CACHE/test"; mkdir -p "$CACHE/test"; mv "$STAGE" "$CACHE/test/viebView.app"; rm -rf "$CACHE/stage"
   echo "✓ $CACHE/test/viebView.app"
+  exit 0
+fi
+if [[ "${1:-}" == "--release" ]]; then
+  rm -rf "$CACHE/release"; mkdir -p "$CACHE/release"; mv "$STAGE" "$CACHE/release/viebView.app"; rm -rf "$CACHE/stage"
+  echo "✓ $CACHE/release/viebView.app ($VERSION, build $BUILD)"
   exit 0
 fi
 

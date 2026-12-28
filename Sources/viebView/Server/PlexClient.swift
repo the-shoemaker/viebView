@@ -245,7 +245,7 @@ enum AnswerCache {
 
 extension PlexAccount {
     /// Development: a stand-in (scripts/dev/mock-server.py).
-    private static var discover: String { ProcessInfo.processInfo.environment["VIEBVIEW_DISCOVER"] ?? "https://discover.provider.plex.tv" }
+    private static var discover: String { AppInfo.environment["VIEBVIEW_DISCOVER"] ?? "https://discover.provider.plex.tv" }
 
     struct Watched: Sendable {
         /// Plex's number for it, the end of its guid.
@@ -388,7 +388,7 @@ struct PlexClient: VideoClient {
 
     func history() async throws -> [Item] {
         // The server's owner sees everyone's: only yours. On the server the owner is account 1, anyone else their plex.tv number.
-        let mine = ProcessInfo.processInfo.environment["VIEBVIEW_SERVER"] != nil ? nil : try? await PlexAccount.number(token: token)
+        let mine = AppInfo.environment["VIEBVIEW_SERVER"] != nil ? nil : try? await PlexAccount.number(token: token)
         func ask(_ account: String?) async throws -> [Item] {
             let box = try await container("/status/sessions/history/all", [("sort", "viewedAt:desc"), ("X-Plex-Container-Size", "400")] + (account.map { [("accountID", $0)] } ?? []), keep: false)
             return box.records("Metadata").compactMap { r in

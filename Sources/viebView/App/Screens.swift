@@ -6,7 +6,15 @@ import UserNotifications
 @MainActor enum Screens {
     static let shared = AppScreens(about: about, source: testing)
 
-    private static let about = AppScreensAbout(
+    private static let about: AppScreensAbout = {
+        var about = said
+        #if os(macOS)
+        // The welcome asks whether it may look for new versions by itself.
+        if Updater.isPossible { about.automaticUpdates = ({ Updater.shared.looks }, { Updater.shared.looks = $0 }) }
+        #endif
+        return about
+    }()
+    private static let said = AppScreensAbout(
         id: "viebview", name: AppInfo.name, icon: icon,
         line: L("The films and shows on your own server."),
         points: [
@@ -14,10 +22,9 @@ import UserNotifications
             .init("play.rectangle", L("Picks up where you stopped"), L("On this device and all your others. Intros and credits are skipped if you like.")),
             .init("arrow.down.circle", L("Without internet too"), L("Download films and episodes and take them along.")),
         ],
-        // There's no public place for new versions yet, so nothing on the server asks for one either.
         update: {
             #if os(macOS)
-            NSWorkspace.shared.open(AppInfo.support)
+            if Updater.isPossible { Updater.shared.check() } else { NSWorkspace.shared.open(AppInfo.releases) }
             #else
             UIApplication.shared.open(AppInfo.support)
             #endif
@@ -62,6 +69,9 @@ import UserNotifications
     }
     static func start() {
         guard !AppInfo.isDriven, !AppInfo.isDemo else { return }
+        #if os(macOS)
+        Updater.shared.start()
+        #endif
         shared.start(isNewUser: !usedBefore && !LibraryStore.shared.isSignedIn)
     }
     static func welcomeAgain() { shared.show(.welcome) }

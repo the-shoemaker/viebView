@@ -19,6 +19,11 @@
 	<key>NSPrincipalClass</key><string>NSApplication</string>
 	<key>NSSupportsAutomaticGraphicsSwitching</key><true/>
 	<key>NSHumanReadableCopyright</key><string>Plays from your own Plex and Jellyfin servers. Uses FFmpeg (LGPL).</string>
+	<!-- Updates: never change feed or key, or nobody who has the app gets another one. Nothing is looked for before the welcome's yes. -->
+	<key>SUFeedURL</key><string>https://github.com/the-shoemaker/viebView/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key><string>Qafj4GAscnlsZZk5hpDnlGZjnUwv+y7dEro+8odM9iw=</string>
+	<key>SUEnableAutomaticChecks</key><false/>
+	<key>SUScheduledCheckInterval</key><integer>86400</integer>
 	<!-- Plex and Jellyfin servers on the local network often only speak plain HTTP. -->
 	<key>NSAppTransportSecurity</key>
 	<dict>

@@ -23,7 +23,7 @@ struct FindInPage: ViewModifier {
         content.toolbar {
             ToolbarItem(placement: .topBarTrailing) { FindButton(text: $text, isOpen: $isOpen, prompt: prompt) }.sharedBackgroundVisibility(.hidden)
         }
-        .onAppear { if AppInfo.isDemo, let wanted = ProcessInfo.processInfo.environment["VIEBVIEW_FIND"] { isOpen = true; text = wanted } }
+        .onAppear { if AppInfo.isDemo, let wanted = AppInfo.environment["VIEBVIEW_FIND"] { isOpen = true; text = wanted } }
         #endif
     }
 
@@ -109,7 +109,7 @@ struct FindField: View {
         }
         .padding(.horizontal, isOpen ? 10 : 0)
         .frame(width: isOpen ? width : side)
-        .onAppear { if AppInfo.isDemo, let text = ProcessInfo.processInfo.environment["VIEBVIEW_FIND"] { isOpen = true; finder.text.wrappedValue = text } }
+        .onAppear { if AppInfo.isDemo, let text = AppInfo.environment["VIEBVIEW_FIND"] { isOpen = true; finder.text.wrappedValue = text } }
         // Left empty, it makes itself small again.
         .onChange(of: focused) { _, now in if !now, finder.text.wrappedValue.isEmpty { withAnimation(.smooth(duration: 0.25)) { isOpen = false } } }
     }
