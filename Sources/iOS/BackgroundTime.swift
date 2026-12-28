@@ -5,7 +5,7 @@ import SwiftUI
 /// makes it, and for that the app has to run.
 @MainActor final class ConversionTime {
     static let shared = ConversionTime()
-    private static let bundle = Bundle.main.bundleIdentifier ?? "app.glassfin"
+    private static let bundle = Bundle.main.bundleIdentifier ?? "ch.nsbmedia.viebview"
     private static var converting: String { bundle + ".converting" }
     private static var looking: String { bundle + ".looking" }
     private static var night: String { bundle + ".night" }

@@ -1,7 +1,7 @@
 # Xcode project for the iPhone and iPad app. scripts/build-ios.sh generates and builds it outside this folder.
 name: viebView
 options:
-  bundleIdPrefix: app.glassfin
+  bundleIdPrefix: ch.nsbmedia
   deploymentTarget: { iOS: "26.0" }
   createIntermediateGroups: true
   developmentLanguage: en
@@ -27,6 +27,8 @@ targets:
       # The icon for the welcome, update and About screens: the one the system draws comes with 120 points only and gets blurry there.
       # Made with Icon Composer's ictool, 1024 pixels in Display P3 (--platform iOS --rendition Default --width 512 --height 512 --scale 2).
       - path: Assets.xcassets
+      - path: PrivacyInfo.xcprivacy
+        buildPhase: resources
       - path: ../Resources/Words
       - path: ../Resources/Licenses/LGPL-2.1.txt
         buildPhase: resources
@@ -40,7 +42,7 @@ targets:
         CFBundleLocalizations: [en, de]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CFBundleURLTypes: [{ CFBundleURLName: sign-in, CFBundleURLSchemes: [glassfin] }]
+        CFBundleURLTypes: [{ CFBundleURLName: sign-in, CFBundleURLSchemes: [viebview] }]
         UIBackgroundModes: [audio, fetch, processing]
         BGTaskSchedulerPermittedIdentifiers: [$(PRODUCT_BUNDLE_IDENTIFIER).converting, $(PRODUCT_BUNDLE_IDENTIFIER).looking, $(PRODUCT_BUNDLE_IDENTIFIER).night]
         UILaunchScreen: {}
@@ -49,11 +51,12 @@ targets:
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSLocalNetworkUsageDescription: viebView plays films and shows from the server on your network.
         NSBonjourServices: [_plexmediasvr._tcp]
-        NSAppTransportSecurity: { NSAllowsArbitraryLoads: true, NSAllowsLocalNetworking: true }
+        # People type in their own servers, and many of those only speak plain HTTP. With NSAllowsLocalNetworking beside it, this would count for nothing.
+        NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
         ITSAppUsesNonExemptEncryption: false
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.glassfin.GlassFin
+        PRODUCT_BUNDLE_IDENTIFIER: ch.nsbmedia.viebview
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic

@@ -3,7 +3,7 @@
 set -euo pipefail
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 U="${VIEBVIEW_SIM:?the id of the simulator to use}"
-SIMCTL_CHILD_VIEBVIEW_SERVER=http://127.0.0.1:32410 SIMCTL_CHILD_VIEBVIEW_SHOW="$3" xcrun simctl launch --terminate-running-process "$U" app.glassfin.GlassFin > /dev/null
+SIMCTL_CHILD_VIEBVIEW_SERVER=http://127.0.0.1:32410 SIMCTL_CHILD_VIEBVIEW_SHOW="$3" xcrun simctl launch --terminate-running-process "$U" ch.nsbmedia.viebview > /dev/null
 sleep "$2"
 xcrun simctl io "$U" screenshot "$1" > /dev/null 2>&1
 echo "$1"

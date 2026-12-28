@@ -1,6 +1,5 @@
 /* German. The English text is the key. «Quotes», ss instead of ß, and du. */
 
-"%@ to %@" = "%@ bis %@";
 "\n" = "\n";
 " · " = " · ";
 "%@ %@" = "%@ · %@";
@@ -30,6 +29,7 @@
 "%@ on All Devices" = "%@ (auf allen Geräten)";
 "%@ on this device" = "%@ auf diesem Gerät";
 "%@ requested." = "%@ angefragt.";
+"%@ to %@" = "%@ bis %@";
 "%@ · up to %lld" = "%@ · bis zu %lld";
 "%@, each once" = "%@, jede einmal";
 "%@: %@" = "%@: %@";
@@ -702,6 +702,7 @@
 "On %@" = "Auf %@";
 "On Each Device" = "Pro Gerät";
 "On iPhone and iPad the cards in the settings are plain, without an outline, as in Apple’s own." = "Auf iPhone und iPad sind die Karten in den Einstellungen schlicht und ohne Rand, wie bei Apple.";
+"On iPhone and iPad, a server on the internet without encryption (http) couldn’t be reached." = "Auf iPhone und iPad war ein Server im Internet ohne Verschlüsselung (http) nicht erreichbar.";
 "On iPhone libraries flickered when you held them down and let go." = "Auf dem iPhone flackerten Mediatheken, wenn du sie gedrückt hieltst und losliessest.";
 "On iPhone the buttons of a half opened up on Home come in gently instead of all at once." = "Öffnest du auf dem iPhone eine Hälfte der Karte auf der Startseite, erscheinen ihre Knöpfe sanft statt auf einen Schlag.";
 "On iPhone the title stays in sight while a half of the card on Home opens up, and only grows or shrinks." = "Auf dem iPhone bleibt der Titel sichtbar, während eine Hälfte der Karte auf der Startseite aufgeht, und wird nur grösser oder kleiner.";
@@ -1253,7 +1254,9 @@
 "Vibration" = "Vibration";
 "Video" = "Video";
 "viebView" = "viebView";
+"viebView for iPhone and iPad comes from the App Store now, and keeps itself up to date from there." = "viebView für iPhone und iPad kommt jetzt aus dem App Store und hält sich von dort aktuell.";
 "viebView has no account of its own, no ads and no tracking. Your settings, your downloads and what it remembers of your library stay on this device. Sign-ins are kept in the Keychain. Intros, credits and recaps are looked for on this device too." = "viebView hat kein eigenes Konto, keine Werbung und kein Tracking. Deine Einstellungen, deine Downloads und was es sich aus deiner Mediathek merkt, bleiben auf diesem Gerät. Anmeldungen liegen im Schlüsselbund. Auch Intros, Abspänne und Rückblicke werden auf diesem Gerät gesucht.";
+"viebView in the App Store" = "viebView im App Store";
 "viebView is an independent app. It isn’t made, endorsed or supported by Plex, Jellyfin, Seerr or The Movie Database (TMDB). Pictures and details of what you can request come from TMDB, by way of your Seerr." = "viebView ist eine unabhängige App. Sie wird von Plex, Jellyfin, Seerr und The Movie Database (TMDB) weder hergestellt noch empfohlen oder unterstützt. Bilder und Angaben zu dem, was du anfragen kannst, kommen über dein Seerr von TMDB.";
 "viebView is made for iPad now, not a stretched iPhone app: tabs at the top or a sidebar with your libraries and collections, and pages that use the whole width." = "viebView ist jetzt fürs iPad gemacht und keine aufgeblasene iPhone-App: Tabs oben oder eine Seitenleiste mit deinen Mediatheken und Sammlungen, und Seiten, die die ganze Breite nutzen.";
 "viebView on iPad" = "viebView auf dem iPad";

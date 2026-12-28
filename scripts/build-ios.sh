@@ -3,6 +3,7 @@
 #
 #   scripts/build-ios.sh                    for the simulator
 #   scripts/build-ios.sh --install [name]   for a connected iPhone (its name or id), and installs it there
+#   scripts/build-ios.sh --project          only makes the Xcode project for devices, for scripts/release-ios.sh
 #
 # Signing uses the team of your Apple Development certificate, or DEVELOPMENT_TEAM.
 set -euo pipefail
@@ -13,9 +14,10 @@ export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Develope
 OUT="$VIEBVIEW_BUILD_CACHE/ios"
 mkdir -p "$OUT"
 
-if [[ "${1:-}" == "--install" ]]; then PLATFORM=iphoneos; else PLATFORM=iphonesimulator; fi
+if [[ "${1:-}" == "--install" || "${1:-}" == "--project" ]]; then PLATFORM=iphoneos; else PLATFORM=iphonesimulator; fi
 "$VIEBVIEW_ROOT/scripts/build-ffmpeg.sh" "$PLATFORM"
 xcodegen generate --quiet --spec "$VIEBVIEW_ROOT/ios/project.yml" --project "$OUT" --project-root "$VIEBVIEW_ROOT/ios"
+if [[ "${1:-}" == "--project" ]]; then echo "✓ $OUT/viebView.xcodeproj"; exit 0; fi
 
 ARGS=(-project "$OUT/viebView.xcodeproj" -scheme viebView -configuration Debug -derivedDataPath "$OUT/derived" -quiet
   # The newest entry of the release notes is the version.

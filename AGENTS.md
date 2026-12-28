@@ -11,6 +11,7 @@ scripts/build.sh --test      # an optimised test copy, for measuring and for pic
 scripts/build.sh             # builds and installs /Applications/viebView.app, waits while a film is playing
 scripts/build.sh --release   # what gets published: no test controls, nothing installed
 scripts/build-ios.sh         # iPhone simulator; --install <device> for a connected one
+scripts/release-ios.sh       # the App Store build on the release Mac: looks whether it builds; --upload sends it to TestFlight
 python3 scripts/dev/words.py # missing or odd German texts
 ```
 
@@ -46,7 +47,7 @@ python3 scripts/dev/words.py # missing or odd German texts
 
 ## Things that must stay
 
-- The Mac app's identifier `ch.nsbmedia.viebview`, the update feed's address and the public key in `Resources/Info.plist`. With another one,
+- The identifier `ch.nsbmedia.viebview` (Mac, iPhone and iPad), the update feed's address and the public key in `Resources/Info.plist`. With another one,
   installed copies get no more updates.
 - The marks in what's synced between devices and the text the sync keys are derived from (`AccountSync.swift`, `SettingsSync.swift`), though they
   carry the app's former name. Changing them locks devices out.
@@ -79,5 +80,9 @@ without the owner's OK.** The full process is in the `apple-release` skill.
 3. With the OK: `scripts/release.sh --publish` makes the GitHub release, with the sources of FFmpeg and dav1d the LGPL asks for, updates Homebrew and checks
    the downloads.
 4. Update an installed older version from the live feed. It has to find, install and restart, with settings and sign-ins still there.
+
+iPhone and iPad: `scripts/release-ios.sh --upload` puts a build into TestFlight. The store page's texts and pictures are in `design/store`. Submitting to
+App Review and releasing an approved version each need the owner's OK. Tag `ios-v<version>`, on GitHub always with `--latest=false`: the Mac's feed is
+the latest release.
 
 New pictures: `scripts/build.sh --test`, `scripts/showcase/fetch.py`, `scripts/showcase/shots.sh <folder> [en|de]`; the banner is `design/banner.html`.

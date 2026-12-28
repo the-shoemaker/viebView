@@ -7,7 +7,7 @@ final class WebSignIn: NSObject, ASWebAuthenticationPresentationContextProviding
     private var session: ASWebAuthenticationSession?
 
     func open(_ url: URL) {
-        let new = ASWebAuthenticationSession(url: url, callbackURLScheme: "glassfin") { [weak self] _, error in
+        let new = ASWebAuthenticationSession(url: url, callbackURLScheme: "viebview") { [weak self] _, error in
             Task { @MainActor in
                 // Closed by hand, not by us.
                 if self?.session != nil, (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin { LibraryStore.shared.signInPageClosed() }

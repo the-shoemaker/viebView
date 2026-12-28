@@ -118,7 +118,7 @@ final class Engine: @unchecked Sendable {
 
     // Decoded here
     private let softQueue = DispatchQueue(label: "viebview.soft", qos: .userInteractive)
-    private static let softKey = "app.glassfin.soft" as CFString
+    private static let softKey = "viebview.soft" as CFString
     private var softRunning = false
     /// The decoder at work, as long as it may still hold pictures back.
     private var softNow: SoftVideo?
