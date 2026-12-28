@@ -42,7 +42,7 @@
    "name": "viebView: Media Server Player",
    "subtitle": "For Plex and Jellyfin",
    "keywords": "movies,tv,shows,films,video,mkv,hevc,av1,nas,self,hosted,homelab,library,subtitles,offline,stream",
-   "promotionalText": "Are your films and shows on a server of your own? viebView plays them on iPhone and iPad, and takes them along to where there's no signal.",
+   "promotionalText": "Are your films and shows on a server of your own? viebView plays them on iPhone and iPad, and takes them along to where there’s no signal.",
    "description": "viebView plays the films and shows on your own Plex or Jellyfin server.\n\nSign in once, and your library is there. If you have several servers, viebView shows them as one. If one of them goes away in the middle of a film, it carries on from another that has it too.\n\nPICK UP WHERE YOU STOPPED\nWhat you've started is at the top of Home, whichever device you started it on. Everybody in the house can have an account, with their own history and their own Home.\n\nTHE PLAYER\nMost files play as they are, without your server converting them: MKV, MP4, AVI, TV recordings, H.264, HEVC, AV1 and more. The light of the film carries on into the black bars. If you don't like that, turn it off, or let the picture fill the screen.\n\nSkip intros, recaps and credits with one tap. If your server doesn't know the intro, viebView finds it by itself, on your device. Subtitles come from the file or from your server. If they're early or late, viebView matches them to the voices.\n\nBROWSE MEANWHILE\nMake the player small and look for the next film while this one goes on. With Picture in Picture it stays on top of other apps too. There's a sleep timer for falling asleep.\n\nTAKE IT WITH YOU\nDownload films, single episodes or whole shows, as the original or smaller. If you like, the next episodes come by themselves and leave once you've watched them. The server hears later how far you got.\n\nON IPAD\nTabs at the top, or a sidebar with your libraries. With a keyboard you can control the whole player.\n\nWhat you need: a Plex or Jellyfin server with films or shows on it. viebView brings none of its own and doesn't play anything from streaming services. Music, photos and live TV aren't in it.\n\nNo account with us, no tracking, no ads. The source code is open.\n\nviebView is an independent project and isn't affiliated with Plex, Jellyfin or The Movie Database.\n\nThe films in the pictures are free ones: Spring, Charge, Sprite Fright, Cosmos Laundromat, Sintel, Caminandes and others by the Blender Foundation and Blender Studio (CC BY), videos by ESO and ESA/Hubble (CC BY 4.0), and silent films in the public domain.",
    "whatsNew": "The first version.",
    "big": "Your films|on your own|server",
@@ -52,7 +52,7 @@
     "films": "Plex and Jellyfin|in one library",
     "show": "Pick up where|you stopped",
     "mini": "Browse while|the film plays",
-    "down": "Even where|there's no signal"
+    "down": "Even where|there’s no signal"
    }
   }
  }
