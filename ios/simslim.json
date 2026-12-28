@@ -1,0 +1,1 @@
+{ "name": "glassfin", "except": ["search", "photos", "web"] }

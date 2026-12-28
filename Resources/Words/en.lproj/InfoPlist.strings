@@ -1,0 +1,2 @@
+"NSLocalNetworkUsageDescription" = "viebView plays films and shows from the media server on your network.";
+"NSHumanReadableCopyright" = "Plays from your own Plex and Jellyfin servers. Uses FFmpeg (LGPL).";

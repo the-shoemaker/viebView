@@ -1,0 +1,4 @@
+module CVideo {
+    header "CVideo.h"
+    export *
+}
