@@ -47,7 +47,6 @@ struct TrashLabel: View {
 
 @MainActor
 enum Platform {
-    /// A phone: narrow, and held in the hand.
     /// An iPhone or iPad, where an app that's put away may do little.
     static var isTouch: Bool {
         #if os(iOS)
@@ -56,7 +55,16 @@ enum Platform {
         false
         #endif
     }
+    /// As much room as a phone has: an iPhone, or a narrow window on an iPad. Pages that ask are laid out anew when the window changes.
     @MainActor static var isPhone: Bool {
+        #if os(iOS)
+        Room.shared.isSmall
+        #else
+        false
+        #endif
+    }
+    /// An iPhone itself, held in the hand and turned sideways for a film, whatever room it has.
+    @MainActor static var isHandset: Bool {
         #if os(iOS)
         UIDevice.current.userInterfaceIdiom == .phone
         #else
@@ -112,7 +120,7 @@ enum Platform {
         let window = NSApp.windows.first { $0.toolbar != nil && $0.frame.width > 800 && $0.styleMask.contains(.resizable) }?.frame.size ?? CGSize(width: 1180, height: 760)
         return CGSize(width: max(window.width - 220, 600), height: max(window.height - 52, 400))
         #else
-        return UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.bounds.size }.first ?? CGSize(width: 390, height: 844)
+        return UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.effectiveGeometry.coordinateSpace.bounds.size }.first ?? CGSize(width: 390, height: 844)
         #endif
     }
 
@@ -134,7 +142,14 @@ enum Platform {
     /// What uses up someone's data plan.
     nonisolated static let mobileNet = L("Hotspots"), usualNet = L("On Wi-Fi and Ethernet")
     #else
-    nonisolated static let name = "iOS", device = "iPhone"
+    nonisolated static let name = "iOS"
+    nonisolated static let device: String = {
+        if let model = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] { return model.hasPrefix("iPad") ? "iPad" : "iPhone" }
+        var info = utsname()
+        uname(&info)
+        let model = withUnsafeBytes(of: &info.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        return model.hasPrefix("iPad") ? "iPad" : "iPhone"
+    }()
     nonisolated static let mobileNet = L("Mobile Data"), usualNet = L("On Wi-Fi")
     #endif
 }
@@ -146,6 +161,31 @@ let pageMargin: CGFloat = 28
 let pageTopGap: CGFloat = 2
 #else
 /// Lines up with the system's large titles.
-@MainActor let pageMargin: CGFloat = Platform.page.width < 414 ? 16 : 20
+@MainActor var pageMargin: CGFloat { Room.shared.isTight ? 16 : 20 }
 let pageTopGap: CGFloat = 6
+
+/// How much room the window has. An iPad's can be any size, and changes while the app runs.
+@MainActor @Observable final class Room {
+    static let shared = Room()
+    /// As on a phone: one column, the bar at the bottom.
+    private(set) var isSmall: Bool
+    /// The smaller iPhones, and windows no wider than those.
+    private(set) var isTight: Bool
+    /// The tabs are in the sidebar right now, not in the bar.
+    var hasSidebar = false
+
+    private init() {
+        let size = Platform.page
+        isSmall = Platform.isHandset ? min(size.width, size.height) < 600 : false
+        isTight = min(size.width, size.height) < 414
+    }
+    /// `compact` is what the system goes by, too, when it puts the tabs at the bottom.
+    func update(_ size: CGSize, compact: Bool) {
+        guard size.width > 0, size.height > 0 else { return }
+        let small = Platform.isHandset ? min(size.width, size.height) < 600 : compact
+        let tight = (Platform.isHandset ? min(size.width, size.height) : size.width) < 414
+        if small != isSmall { isSmall = small }
+        if tight != isTight { isTight = tight }
+    }
+}
 #endif

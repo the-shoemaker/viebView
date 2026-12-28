@@ -485,6 +485,7 @@
 "If you watch several episodes in a row, closing the player brings you to the page of the one you’re at, no longer to the one you began with." = "Schaust du mehrere Folgen hintereinander, landest du beim Schliessen des Players auf der Seite der aktuellen Folge statt auf der, mit der du angefangen hast.";
 "In %@" = "In %@";
 "In %lld Minutes" = "In %lld Minuten";
+"In a window on iPad it follows the size: made narrow it looks like on iPhone, made wide again the sidebar is back, and the page you’re on stays open." = "In einem Fenster auf dem iPad passt es sich an: Schmal sieht es aus wie auf dem iPhone, breit ist die Seitenleiste wieder da, und die Seite, auf der du bist, bleibt offen.";
 "In All Libraries every server has a heading of its own, and the cards no longer repeat it." = "In «Alle Mediatheken» hat jeder Server eine eigene Überschrift, und die Karten wiederholen ihn nicht mehr.";
 "In files that change their picture size midway, jumping back over that place left a broken picture." = "Bei Dateien, deren Bildgrösse mittendrin wechselt, blieb nach einem Sprung zurück über diese Stelle ein kaputtes Bild.";
 "In hand" = "Auf Vorrat";
@@ -1107,6 +1108,7 @@
 "The films and shows on your own server." = "Die Filme und Serien auf deinem eigenen Server.";
 "The icon on the welcome screen of the iPhone was blurry." = "Das Symbol auf dem Begrüssungsbildschirm des iPhones war unscharf.";
 "The internet doesn’t answer. This goes on by itself as soon as it does." = "Das Internet antwortet nicht. Sobald es wieder da ist, geht es von selbst weiter.";
+"The keyboard works on iPad as on the Mac: space, the arrows and all the player’s keys. Hold ⌘ to see them." = "Die Tastatur geht auf dem iPad wie auf dem Mac: Leertaste, Pfeile und alle Tasten des Players. Halte ⌘ gedrückt, um sie zu sehen.";
 "The mini player keeps playing in Picture in Picture." = "Der Miniplayer läuft in Bild-in-Bild weiter.";
 "The name and password you use in Seerr." = "Name und Passwort, die du in Seerr benutzt.";
 "The name or password isn’t right." = "Name oder Passwort stimmt nicht.";
@@ -1120,6 +1122,7 @@
 "The pass for the page in front of it has run out." = "Der Pass für die Seite davor ist abgelaufen.";
 "The picture at the top of a page came in bright and then went darker on the left. Now it comes in as it stays." = "Das Bild oben auf einer Seite kam hell herein und wurde dann links dunkler. Jetzt kommt es gleich so, wie es bleibt.";
 "The playback details stay on the picture when the controls go, so you can watch them while the film plays. They have their own button to close them." = "Die Wiedergabe-Details bleiben auf dem Bild, wenn die Bedienung verschwindet. So siehst du sie, während der Film läuft. Zum Schliessen haben sie einen eigenen Knopf.";
+"The player on iPad has its big buttons in the middle of the picture, with 15 seconds back and 30 ahead." = "Der Player auf dem iPad hat seine grossen Tasten in der Mitte des Bilds, mit 15 Sekunden zurück und 30 vor.";
 "The player’s controls stay as long as you’re touching or pointing at them." = "Die Bedienung im Player bleibt, solange du sie berührst oder mit der Maus darauf bist.";
 "The player’s settings on iPhone: held sideways they’re a panel with the list and the options next to each other, upright a sheet that shows all of it at once. Plain dark, with bigger rows." = "Die Einstellungen im Player auf dem iPhone: quer stehen Liste und Auswahl nebeneinander, hochkant siehst du alles auf einmal. Schlicht dunkel und mit grösseren Zeilen.";
 "The request didn’t go through." = "Die Anfrage kam nicht durch.";
@@ -1252,6 +1255,8 @@
 "viebView" = "viebView";
 "viebView has no account of its own, no ads and no tracking. Your settings, your downloads and what it remembers of your library stay on this device. Sign-ins are kept in the Keychain. Intros, credits and recaps are looked for on this device too." = "viebView hat kein eigenes Konto, keine Werbung und kein Tracking. Deine Einstellungen, deine Downloads und was es sich aus deiner Mediathek merkt, bleiben auf diesem Gerät. Anmeldungen liegen im Schlüsselbund. Auch Intros, Abspänne und Rückblicke werden auf diesem Gerät gesucht.";
 "viebView is an independent app. It isn’t made, endorsed or supported by Plex, Jellyfin, Seerr or The Movie Database (TMDB). Pictures and details of what you can request come from TMDB, by way of your Seerr." = "viebView ist eine unabhängige App. Sie wird von Plex, Jellyfin, Seerr und The Movie Database (TMDB) weder hergestellt noch empfohlen oder unterstützt. Bilder und Angaben zu dem, was du anfragen kannst, kommen über dein Seerr von TMDB.";
+"viebView is made for iPad now, not a stretched iPhone app: tabs at the top or a sidebar with your libraries and collections, and pages that use the whole width." = "viebView ist jetzt fürs iPad gemacht und keine aufgeblasene iPhone-App: Tabs oben oder eine Seitenleiste mit deinen Mediatheken und Sammlungen, und Seiten, die die ganze Breite nutzen.";
+"viebView on iPad" = "viebView auf dem iPad";
 "viebView Settings" = "viebView-Einstellungen";
 "viebView speaks German as well as English. It follows the language of your system, where you can also pick another one just for viebView." = "viebView spricht neben Englisch auch Deutsch. Es richtet sich nach der Sprache deines Systems. Dort kannst du auch eine andere nur für viebView wählen.";
 "viebView tells you when a download is finished and ready to take along." = "viebView sagt dir, wenn ein Download fertig ist und du ihn mitnehmen kannst.";

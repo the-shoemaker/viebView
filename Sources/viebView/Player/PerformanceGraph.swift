@@ -26,9 +26,9 @@ struct PerformanceGraph: View {
     @State private var width: CGFloat = 1
 
     private static let trouble = Color(red: 1, green: 0.62, blue: 0.25)
-    static let labels: CGFloat = Platform.isPhone ? 64 : 82
+    static var labels: CGFloat { Platform.isPhone ? 64 : 82 }
     /// The phone has little height between the buttons and the bar: lower lines, without the words below them.
-    private static let small = Platform.isPhone
+    private static var small: Bool { Platform.isPhone }
 
     var body: some View {
         let now = samples.last?.at ?? Date()

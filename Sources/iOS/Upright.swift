@@ -6,7 +6,7 @@ import SwiftUI
 /// iOS doesn't tell an app whether that lock is on. It shows when the phone is held one way and the system goes on saying the other.
 @MainActor final class Upright {
     static let shared = Upright()
-    static var isAllowed: Bool { UserDefaults.standard.bool(forKey: "playsUpright") && Platform.isPhone }
+    static var isAllowed: Bool { UserDefaults.standard.bool(forKey: "playsUpright") && Platform.isHandset }
 
     enum Lock: String { case unknown, on, off }
     private(set) var lock = Lock.unknown { didSet { if lock != oldValue, AppInfo.isDriven { print("LOCK \(lock.rawValue)") } } }
@@ -33,14 +33,14 @@ import SwiftUI
     // MARK: Coming and going
 
     func enter() {
-        guard Platform.isPhone else { return }
+        guard Platform.isHandset else { return }
         if !Self.isAllowed || lock == .off { chosen = nil }
         settle()
         if Self.isAllowed { watch() }
     }
 
     func leave() {
-        guard Platform.isPhone else { return }
+        guard Platform.isHandset else { return }
         watching?.cancel(); watching = nil
         asking?.cancel()
         motion.stopAccelerometerUpdates()

@@ -456,13 +456,19 @@ struct ShelfEditor: View {
 
 /// Every library at a glance, also those you've taken out of the sidebar, and those not switched on yet.
 struct AllLibrariesPage: View {
+    /// The iPad's Library tab: under its own title, the pinned ones first, and after them what else there is.
+    var isTab = false
     private var store: LibraryStore { .shared }
     @Environment(\.found) private var find
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
+                #if os(iOS)
+                if isTab { TabTitle(text: L("Library"), passed: passed).padding(.bottom, -8) } else { PageHeading(L("All Libraries")) }
+                #else
                 PageHeading(L("All Libraries"))
+                #endif
                 let servers = store.serversInOrder.filter { !libraries(of: $0).isEmpty }
                 ForEach(servers) { server in
                     VStack(alignment: .leading, spacing: 14) {
@@ -472,14 +478,28 @@ struct AllLibrariesPage: View {
                     }
                     .padding(.bottom, 8)
                 }
+                #if os(iOS)
+                if isTab { LibraryPlaces() }
+                #endif
             }
             .pagePadding()
         }
+        #if os(iOS)
+        .modifier(IsTab(on: isTab, passed: passed))
+        #endif
         .task(id: store.sources.map(\.id)) {
             await store.loadAllCollections()
             for source in store.sources where source.library.kind == .movies && store.collections[source.id] == nil { await store.loadCollections(source) }
         }
     }
+
+    #if os(iOS)
+    @State private var passed = TitlePassed()
+    private struct IsTab: ViewModifier {
+        let on: Bool, passed: TitlePassed
+        func body(content: Content) -> some View { if on { content.tabTitle(L("Library"), passed: passed) } else { content } }
+    }
+    #endif
 
     /// All of a server's libraries in its own order, on or not: switched on, one stays where it is.
     private func libraries(of server: MediaServer) -> [Library] {
@@ -491,7 +511,11 @@ struct AllLibrariesPage: View {
     /// One server's libraries, then their collections.
     private func tiles(on server: MediaServer) -> some View {
         let mine = libraries(of: server).map { library in Tile(source: .init(server: server.id, library: library), isOn: store.isOn(library, on: server)) }
-        let all = mine + mine.filter { $0.isOn && $0.source.library.kind == .movies && !store.collections(of: $0.source, alone: true).isEmpty }.map { Tile(source: $0.source, collections: true) }
+        var all = mine + mine.filter { $0.isOn && $0.source.library.kind == .movies && !store.collections(of: $0.source, alone: true).isEmpty }.map { Tile(source: $0.source, collections: true) }
+        if isTab {
+            let pins = LibraryPins.shared.ids
+            all = pins.compactMap { id in all.first { $0.id == id } } + all.filter { !pins.contains($0.id) }
+        }
         let each = ForEach(all) { tile in
             if tile.isOn { LibraryTile(source: tile.source, collections: tile.collections) } else { OffTile(library: tile.source.library) { store.set(tile.source.library, on: server, to: true) } }
         }
@@ -506,6 +530,36 @@ struct AllLibrariesPage: View {
         var id: String { (collections ? "collections " : "library ") + source.id }
     }
 }
+
+#if os(iOS)
+/// What else the Library tab leads to on an iPad, beside each other.
+private struct LibraryPlaces: View {
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 222, maximum: 420), spacing: 14)], spacing: 14) {
+            if !LibraryStore.shared.isAlone { place(L("Discover"), "sparkles.tv", .discover) }
+            if Watchlist.shared.isAvailable { place(L("Watchlist"), "bookmark", .watchlist) }
+            place(L("Downloads"), "arrow.down.circle", .downloads)
+            if Extras.shared.mine { place(L("Your Ratings"), "star", .rated) }
+            place(L("History"), "clock.arrow.circlepath", .history)
+        }
+    }
+    private func place(_ title: String, _ symbol: String, _ route: Route) -> some View {
+        Button { Haptics.tap(); Navigator.shared.open(route) } label: {
+            HStack(spacing: 12) {
+                Image(systemName: symbol).font(.system(size: 17, weight: .medium)).foregroundStyle(.secondary).frame(width: 26)
+                Text(title).font(.system(size: 16, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                Spacer(minLength: 0)
+                if route == .downloads { DownloadBadge() }
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 16).frame(height: 58)
+            .background(.quaternary.opacity(0.35), in: .rect(cornerRadius: 14, style: .continuous))
+            .contentShape(.rect(cornerRadius: 14))
+        }
+        .buttonStyle(FeltButton())
+    }
+}
+#endif
 
 /// A library that isn't switched on: the same size as the others, but quiet.
 private struct OffTile: View {
@@ -716,7 +770,7 @@ private struct LibraryTile: View {
                 var all: [SteadyMenu.Entry] = []
                 if store.host(of: source).id == source.id {
                     let pinned = LibraryPins.shared.isPinned(id)
-                    all.append(.init(title: pinned ? L("Unpin") : L("Pin to Library Tab"), symbol: pinned ? "pin.slash" : "pin") { LibraryPins.shared.toggle(id) })
+                    all.append(.init(title: pinned ? L("Unpin") : Platform.isPhone ? L("Pin to Library Tab") : L("Pin to the Top"), symbol: pinned ? "pin.slash" : "pin") { LibraryPins.shared.toggle(id) })
                 }
                 if !collections { all.append(.init(title: L("Switch Off"), symbol: "eye.slash", section: 1, run: switchOff)) }
                 all.append(.init(title: L("Servers & Libraries…"), symbol: "gearshape", section: 1) { SettingsPart.library.open() })

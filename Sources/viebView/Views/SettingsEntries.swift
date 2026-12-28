@@ -87,7 +87,7 @@ import Foundation
         add(.playback, nil, "Hide Controls While Paused", "hide buttons, pause screen, still picture, overlay, Knöpfe ausblenden, Standbild, Pause")
         if Platform.isTouch {
             add(.playback, nil, "Pause When Leaving the App", "pause when you leave, background playback, lock screen, locked, keep playing, picture in picture, pip, Hintergrund, Sperrbildschirm, weiterspielen, Bild in Bild")
-            if Platform.isPhone { add(.playback, nil, "Allow Portrait", "watch upright too, portrait, vertical, rotation, rotate, orientation, landscape, sideways, rotation lock, Hochformat, hochkant, drehen, Querformat, Ausrichtungssperre") }
+            if Platform.isHandset { add(.playback, nil, "Allow Portrait", "watch upright too, portrait, vertical, rotation, rotate, orientation, landscape, sideways, rotation lock, Hochformat, hochkant, drehen, Querformat, Ausrichtungssperre") }
             add(.playback, nil, "Swipe for Brightness and Volume", "gestures, slide, edge, loudness, dim, Gesten, streichen, Rand, Helligkeit, Lautstärke")
         }
 

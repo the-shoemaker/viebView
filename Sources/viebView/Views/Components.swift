@@ -284,7 +284,9 @@ extension View {
     /// The small one in the bar, once the large one has been scrolled away.
     func tabTitle(_ text: String, passed: TitlePassed) -> some View {
         navigationTitle(text).toolbarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .principal) { SmallTitle(text: text, passed: passed) } }
+            // On an iPad the bar or the sidebar says where you are. The small title got a line of its own there, over the page.
+            .toolbar { if Platform.isPhone { ToolbarItem(placement: .principal) { SmallTitle(text: text, passed: passed) } } }
+            .toolbar(removing: Platform.isPhone ? nil : .title)
     }
 }
 private struct SmallTitle: View {

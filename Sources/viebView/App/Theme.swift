@@ -92,7 +92,7 @@ final class Navigator {
     var finder: Finder?
     #else
     /// Tabs on iPhone; on iPad also the sidebar's own rows: each library, its collections, and Requests.
-    enum Place: Hashable { case home, library, search, requests, watchlist, discover, source(String), collections(String) }
+    enum Place: Hashable { case home, library, search, requests, watchlist, discover, rated, downloads, history, source(String), collections(String) }
     var place = Place.home
     /// Counts up when the search field should get the keyboard.
     var searchCalls = 0
@@ -108,6 +108,25 @@ final class Navigator {
     /// The cover each open page came from.
     @ObservationIgnored var zooms: [Route: UUID] = [:]
     var path: [Route] { get { paths[place] ?? [] } set { paths[place] = newValue } }
+    /// The window has become narrow, and what's in the iPad's sidebar has no tab of its own there: the page moves into the Library tab,
+    /// with all that's open on it.
+    func fold() {
+        let page: Route
+        switch place {
+        case .home, .library, .search, .requests: return
+        case .watchlist: page = .watchlist
+        case .discover: page = .discover
+        case .rated: page = .rated
+        case .downloads: page = .downloads
+        case .history: page = .history
+        case .source(let id): page = .library(id)
+        case .collections(let id): page = .collections(id)
+        }
+        let open = path
+        paths[place] = nil
+        paths[.library] = [page] + open
+        place = .library
+    }
     #endif
     /// The page the path starts from.
     var sectionRoute: Route? {
@@ -183,6 +202,7 @@ final class Navigator {
         if path.contains(.rated) { path.removeAll { $0 == .rated } }
         #else
         for (place, path) in paths where path.contains(.rated) { paths[place] = path.filter { $0 != .rated } }
+        if place == .rated { place = .home }
         #endif
     }
     /// Someone else is watching now: every page from its beginning.

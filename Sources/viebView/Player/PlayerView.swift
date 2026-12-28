@@ -24,7 +24,7 @@ final class PlayerChrome {
         Binding(get: { self.panel == one }, set: { if $0 { self.panel = one } else if self.panel == one { self.panel = nil } })
     }
     /// On a phone held sideways the settings are a panel at the side, like insights, instead of a sheet.
-    func settingsBeside(_ size: CGSize) -> Bool { Platform.isPhone && size.width > size.height && panel == .settings }
+    func settingsBeside(_ size: CGSize) -> Bool { Platform.isHandset && Platform.isPhone && size.width > size.height && panel == .settings }
     /// A phone has room for the panel or for the controls, not for both: with one open, the bar and the buttons go. Under
     /// the panel they shone through, and their glass moved along with every touch on it.
     func isCovered(_ size: CGSize) -> Bool { Platform.isPhone && insights || settingsBeside(size) }
@@ -264,7 +264,7 @@ struct PlayerOverlay: View {
             let size = geo.size
             // Filling the screen, the picture (and so where subtitles sit) is the whole screen.
             #if os(iOS)
-            let turning = Platform.isPhone && size.height > size.width && !staysUpright && Upright.shared.expectsSideways
+            let turning = Platform.isHandset && size.height > size.width && !staysUpright && Upright.shared.expectsSideways
             #else
             let turning = false
             #endif
@@ -1251,9 +1251,12 @@ private struct Controls: View {
         #if os(iOS)
         // A tap on the picture brings the controls; only then is there a button in the middle to pause with.
         .overlay {
-            if chrome.drawer == nil, !player.isStarting {
-                // The episodes either side of pause; jumping a few seconds is a double tap at the side.
-                HStack(spacing: 34) {
+            // An iPad has room for them over the open drawer and beside the panel at the right.
+            let roomy = !Platform.isPhone, hidden = chrome.scrub != nil || covered || !roomy && chrome.insights
+            if chrome.drawer == nil || roomy, !player.isStarting {
+                // The episodes either side of pause; jumping a few seconds is a double tap at the side. An iPad has buttons for it too.
+                HStack(spacing: roomy ? 26 : 34) {
+                    if roomy { middleButton("gobackward.\(Int(PlaybackPrefs.skipBack))", size: 30, label: L("Back \(Int(PlaybackPrefs.skipBack)) seconds"), enabled: true) { player.skip(-PlaybackPrefs.skipBack); chrome.poke() } }
                     if player.item?.kind == .episode || player.shuffle != nil {
                         middleButton("backward.end.fill", size: 26, label: player.time > 10 ? L("Back to the Start") : L("Previous"), enabled: player.previousEpisode != nil || player.time > 10) { player.playPrevious() }
                     }
@@ -1267,13 +1270,15 @@ private struct Controls: View {
                     if player.item?.kind == .episode || player.shuffle != nil {
                         middleButton("forward.end.fill", size: 26, label: L("Next"), enabled: player.nextEpisode != nil) { player.playNext() }
                     }
+                    if roomy { middleButton("goforward.\(Int(PlaybackPrefs.skipAhead))", size: 30, label: L("Ahead \(Int(PlaybackPrefs.skipAhead)) seconds"), enabled: true) { player.skip(PlaybackPrefs.skipAhead); chrome.poke() } }
                 }
                 // Beside the playback details, not on them.
                 .offset(x: Platform.isPhone && player.showsStats && size.width > size.height ? (insets.leading - insets.trailing + 20 + StatsPanel.width) / 2 : 0)
+                .offset(x: roomy && chrome.insights ? -160 : 0)
                 .animation(.smooth(duration: 0.3), value: player.showsStats)
                 // Out of the way of the preview while looking for a spot.
-                .opacity(chrome.scrub == nil && !chrome.insights && !covered ? 1 : 0).allowsHitTesting(chrome.scrub == nil && !chrome.insights && !covered)
-                .animation(.easeOut(duration: 0.2), value: chrome.scrub == nil && !chrome.insights && !covered)
+                .opacity(hidden ? 0 : 1).allowsHitTesting(!hidden)
+                .animation(.easeOut(duration: 0.2), value: hidden)
             }
         }
         #endif
@@ -1429,6 +1434,9 @@ private struct TopBar: View {
         #if os(macOS)
         .padding(.leading, fullScreen ? 20 : 92)
         #else
+        // In a window of its own on an iPad the three window buttons are in that corner.
+        // Where the row has no width to spare, it goes under them.
+        .containerCornerOffset(isNarrow ? .top : .leading, sizeToFit: !isNarrow)
         .padding(.leading, 20)
         #endif
         .padding(.trailing, 20)
@@ -1532,9 +1540,9 @@ private struct StatsPanel: View {
             .buttonStyle(FeltButton()).help("Close").accessibilityLabel("Close")
         }
     }
-    private static let close: CGFloat = Platform.isPhone ? 24 : 20
+    private static var close: CGFloat { Platform.isPhone ? 24 : 20 }
     /// All of it, with its edges.
-    static let width: CGFloat = Platform.isPhone ? 320 : 468
+    static var width: CGFloat { Platform.isPhone ? 320 : 468 }
     private func row(_ title: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(title).foregroundStyle(.white.opacity(0.55)).frame(width: PerformanceGraph.labels, alignment: .trailing)
@@ -1553,12 +1561,13 @@ private struct BottomBar: View {
     var body: some View {
         // One line: play and the jumps, where you are, then what you choose. The rest waits behind the settings button.
         let tight = width < 620
-        // On the phone pause and the episodes are in the middle of the picture, jumps are a double tap, AirPlay is at the top: the bar is all position.
-        let phone = Platform.isPhone
+        // For fingers pause and the episodes are in the middle of the picture, jumps are a double tap, and on a phone AirPlay is at the top:
+        // the bar is all position.
+        let phone = Platform.isTouch
         // Upright there'd be no bar left between the times and the buttons: these go under it.
-        let two = phone && width < 500
+        let two = Platform.isPhone && width < 500
         VStack(spacing: 0) {
-        HStack(spacing: tight ? 2 : 4) {
+        HStack(spacing: tight ? 2 : phone && !Platform.isPhone ? 10 : 4) {
             if !phone {
             // Back a bit, the episode before, play, the episode after, ahead a bit: each pair either side of play.
             let episodes = player.item?.kind == .episode || player.nextEpisode != nil || player.shuffle != nil
@@ -1606,7 +1615,7 @@ private struct BottomBar: View {
                 .buttonStyle(BarButton()).help(L("Full Screen"), key: "fullScreen")
             #else
             // The phone's buttons (or a swipe at the right edge) do the volume. AirPlay instead, at the top on a phone.
-            if !phone { CastButton(inBar: true) }
+            if !Platform.isPhone { CastButton(inBar: true) }
             #endif
         }
         .frame(height: two ? 40 : nil)
@@ -3122,7 +3131,7 @@ private struct SettingsButton: View {
     @Environment(\.verticalSizeClass) private var tall
     /// Sideways on a phone it's a panel beside the picture (`Controls`), so no sheet; turning the phone goes from one to the other.
     private var sheet: Binding<Bool> {
-        let beside = Platform.isPhone && tall == .compact
+        let beside = Platform.isHandset && Platform.isPhone && tall == .compact
         return Binding(get: { open.wrappedValue && !beside }, set: { if !beside { open.wrappedValue = $0 } })
     }
     #endif
@@ -3163,7 +3172,9 @@ private struct PlaybackPanel: View {
     /// A phone held sideways: the list at the left stays, with the page you chose beside it.
     var wide = false
     /// Fingers need more than a pointer does.
-    private let big = Platform.isPhone
+    private let big = Platform.isTouch
+    /// It comes up from below where there's no room for a panel at the button.
+    private let sheet = Platform.isPhone
     private var words: CGFloat { big ? 15 : 13 }
     private var line: CGFloat { big ? 44 : 34 }
     /// How tall the main page is: as a sheet it comes up just far enough to show all of it.
@@ -3185,7 +3196,7 @@ private struct PlaybackPanel: View {
     /// The page's own height: the panel glides to it, instead of jumping as one page leaves and the other comes.
     @State private var height: CGFloat?
     /// What stays above the list: the sheet's grip on a phone, and the way back.
-    private var top: CGFloat { (big && !wide ? 24 : 0) + (page == .main ? 0 : 44) }
+    private var top: CGFloat { (sheet && !wide ? 24 : 0) + (page == .main ? 0 : 44) }
 
     var body: some View {
         content
@@ -3205,7 +3216,7 @@ private struct PlaybackPanel: View {
             .frame(maxWidth: 624)
             .foregroundStyle(.white)
             .modifier(SidePanel())
-        } else if big {
+        } else if sheet {
             pages
                 .presentationDetents(mainHeight.map { [.height($0 + 24), .large] } ?? [.medium, .large])
                 .presentationBackground(SidePanel.dark)
@@ -3249,9 +3260,9 @@ private struct PlaybackPanel: View {
         .frame(height: height.map { min(540, $0 + top) })
         .fixedSize(horizontal: false, vertical: height == nil)
         #else
-        // As a sheet it takes the width it's given, but no wider than reads well; in a popover (iPad) it keeps its own.
+        // As a sheet it takes the width it's given, but no wider than reads well; in a popover (iPad) it keeps its own, as tall as its page.
         .frame(maxWidth: 520)
-        .frame(minWidth: 310, idealWidth: 340, idealHeight: 520)
+        .frame(minWidth: 310, idealWidth: 370, idealHeight: height.map { min(640, $0 + top) } ?? 600)
         #endif
     }
 
@@ -3320,7 +3331,7 @@ private struct PlaybackPanel: View {
         }
         .buttonStyle(PanelRow())
         .accessibilityLabel("Back")
-        .padding(.horizontal, 12).padding(.top, big && !wide ? 24 : big ? 8 : 12)
+        .padding(.horizontal, 12).padding(.top, sheet && !wide ? 24 : big ? 8 : 12)
     }
 
     @ViewBuilder private var subpage: some View {

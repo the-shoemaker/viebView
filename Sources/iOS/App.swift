@@ -11,6 +11,7 @@ struct ViebViewApp: App {
 
     var body: some Scene {
         WindowGroup { RootView() }
+            .commands { PadCommands() }
             .onChange(of: phase) {
                 if phase == .active { Screens.look(); LibraryStore.shared.lookForNews(); LiveNews.shared.woke(); SettingsSync.shared.look(); ConversionTime.shared.cameBack() }
                 if phase == .background { ConversionTime.shared.leftFront(); SettingsSync.shared.leaving() }
@@ -77,6 +78,8 @@ struct RootView: View {
     private var store: LibraryStore { .shared }
     private var player: PlayerModel { .shared }
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.horizontalSizeClass) private var across
+    @State private var size = CGSize.zero
 
     var body: some View {
         // Before the pages are built with it.
@@ -86,6 +89,8 @@ struct RootView: View {
             if store.isOpen { Tabs().id(People.shared.current).transition(.opacity.animation(.easeInOut(duration: 0.35))) } else { WelcomeView().transition(.opacity) }
         }
         .tint(accent.color)
+        .onGeometryChange(for: CGSize.self) { $0.frame(in: .global).size } action: { size = $0; Room.shared.update($0, compact: across == .compact) }
+        .onChange(of: across) { Room.shared.update(size, compact: across == .compact) }
         .animation(.smooth(duration: 0.45), value: store.isOpen)
         .preferredColorScheme(store.isOpen ? look.scheme : .dark)
         .modifier(Prompts(active: !player.isFull))
@@ -98,60 +103,65 @@ struct RootView: View {
 
 private struct Tabs: View {
     @Bindable private var nav = Navigator.shared
-    @State private var tabs = TabViewCustomization()
+    /// What you've put where in the iPad's sidebar and bar.
+    @AppStorage("tabs") private var tabs = TabViewCustomization()
     @State private var covers = false
     @AppStorage("requestsTab") private var requestsTab = true
+    @AppStorage("accent") private var accent = Accent.neutral
+    @Environment(\.colorScheme) private var scheme
     private var player: PlayerModel { .shared }
+
+    /// The sidebar writes in white on this: the neutral accent is white too when it's dark, and the row you're on was only a white patch.
+    /// Only there: in the bar at the top the name itself has this colour.
+    private var tint: Color { Room.shared.hasSidebar && !Platform.isPhone && accent == .neutral && scheme == .dark ? Color(white: 0.45) : accent.color }
+
+    /// The iPad's own rows: each page with the gear, as it has no other place there.
+    private func page(_ place: Navigator.Place, _ route: Route) -> some View { Stack(place: place) { PageView(route: route).toolbar { SettingsButton() } } }
 
     var body: some View {
         let store = LibraryStore.shared
+        // A narrow window on an iPad has the iPhone's tabs.
+        let wide = !Platform.isPhone
         TabView(selection: Binding(get: { nav.place }, set: { nav.tap($0) })) {
-            Tab("Home", systemImage: "house", value: Navigator.Place.home) { Stack(place: .home) { HomePage().toolbar { if !Platform.isPhone { NewsButton(); SettingsButton() } } } }
-                .customizationID("home")
-            // iPad's sidebar lists the libraries themselves, as on the Mac; the tab that gathers them is for the iPhone's bar.
-            Tab("Library", systemImage: "film.stack", value: Navigator.Place.library) { Stack(place: .library) { LibraryTab().toolbar { if !Platform.isPhone { SettingsButton() } } } }
-                .customizationID("library")
-                .defaultVisibility(.hidden, for: .sidebar)
+            Tab("Home", systemImage: "house", value: Navigator.Place.home) { Stack(place: .home) { HomePage().toolbar { if wide { NewsButton(); SettingsButton() } } } }
+            Tab("Library", systemImage: "film.stack", value: Navigator.Place.library) { Stack(place: .library) { LibraryTab().toolbar { if wide { SettingsButton() } } } }
             if Seerr.shared.isLinked, requestsTab {
-                Tab("Requests", systemImage: "tray.and.arrow.down", value: Navigator.Place.requests) { Stack(place: .requests) { RequestsPage().toolbar { if !Platform.isPhone { SettingsButton() } } } }
+                Tab("Requests", systemImage: "tray.and.arrow.down", value: Navigator.Place.requests) { Stack(place: .requests) { RequestsPage().toolbar { if wide { SettingsButton() } } } }
             }
             Tab(value: Navigator.Place.search, role: .search) { Stack(place: .search) { SearchTab() } }
-            // In the iPad's sidebar; on an iPhone it's in the Library tab.
-            if !Platform.isPhone {
-                Tab("Discover", systemImage: "sparkles.tv", value: Navigator.Place.discover) { Stack(place: .discover) { PageView(route: .discover).toolbar { SettingsButton() } } }
-                    .customizationID("discover")
-                    .defaultVisibility(.hidden, for: .tabBar)
-            }
-            if !Platform.isPhone, Watchlist.shared.isAvailable {
-                Tab("Watchlist", systemImage: "bookmark", value: Navigator.Place.watchlist) { Stack(place: .watchlist) { WatchlistPage().toolbar { SettingsButton() } } }
-                    .customizationID("watchlist")
-                    .defaultVisibility(.hidden, for: .tabBar)
-            }
-            // Only for the iPad's sidebar: on an iPhone they'd crowd the bar (and push the rest behind "More").
-            if !Platform.isPhone {
-            TabSection("Libraries") {
-                ForEach(store.shown) { source in
-                    Tab(LibraryTab.name(source), systemImage: source.library.kind == .shows ? "tv" : "film", value: Navigator.Place.source(source.id)) {
-                        Stack(place: .source(source.id)) { PageView(route: .library(source.id)).toolbar { SettingsButton() } }
-                    }
-                    .customizationID("library " + source.id)
+            // The rest is for the iPad's sidebar, as on the Mac. On an iPhone it's all in the Library tab: here it would crowd the bar.
+            if wide {
+                Tab("Discover", systemImage: "sparkles.tv", value: Navigator.Place.discover) { page(.discover, .discover) }
+                    .customizationID("discover").defaultVisibility(.hidden, for: .tabBar)
+                if Watchlist.shared.isAvailable {
+                    Tab("Watchlist", systemImage: "bookmark", value: Navigator.Place.watchlist) { page(.watchlist, .watchlist) }
+                        .customizationID("watchlist").defaultVisibility(.hidden, for: .tabBar)
                 }
-            }
-            .customizationID("libraries")
-            .defaultVisibility(.hidden, for: .tabBar)
-            let withCollections = store.movieSources.filter { store.collections[$0.id]?.isEmpty != true && !store.usesDownloads($0.server) }
-            if !withCollections.isEmpty {
-                TabSection("Collections") {
-                    ForEach(withCollections) { source in
-                        Tab(withCollections.count > 1 ? "\(LibraryTab.name(source)) Collections" : "Collections", systemImage: "rectangle.stack", value: Navigator.Place.collections(source.id)) {
-                            Stack(place: .collections(source.id)) { PageView(route: .collections(source.id)).toolbar { SettingsButton() } }
+                if Extras.shared.mine {
+                    Tab("Your Ratings", systemImage: "star", value: Navigator.Place.rated) { page(.rated, .rated) }
+                        .customizationID("rated").defaultVisibility(.hidden, for: .tabBar)
+                }
+                Tab("Downloads", systemImage: "arrow.down.circle", value: Navigator.Place.downloads) { page(.downloads, .downloads) }
+                    .customizationID("downloads").defaultVisibility(.hidden, for: .tabBar)
+                Tab("History", systemImage: "clock.arrow.circlepath", value: Navigator.Place.history) { page(.history, .history) }
+                    .customizationID("history").defaultVisibility(.hidden, for: .tabBar)
+                TabSection("Libraries") {
+                    ForEach(store.shown) { source in
+                        Tab(LibraryTab.name(source), systemImage: source.library.kind == .shows ? "tv" : "film", value: Navigator.Place.source(source.id)) { page(.source(source.id), .library(source.id)) }
+                            .customizationID("library " + source.id)
+                    }
+                }
+                .customizationID("libraries").defaultVisibility(.hidden, for: .tabBar)
+                let withCollections = store.movieSources.filter { store.collections[$0.id]?.isEmpty != true && !store.usesDownloads($0.server) }
+                if !withCollections.isEmpty {
+                    TabSection("Collections") {
+                        ForEach(withCollections) { source in
+                            Tab(withCollections.count > 1 ? "\(LibraryTab.name(source)) Collections" : "Collections", systemImage: "rectangle.stack", value: Navigator.Place.collections(source.id)) { page(.collections(source.id), .collections(source.id)) }
+                                .customizationID("collections " + source.id)
                         }
-                        .customizationID("collections " + source.id)
                     }
+                    .customizationID("collections").defaultVisibility(.hidden, for: .tabBar)
                 }
-                .customizationID("collections")
-                .defaultVisibility(.hidden, for: .tabBar)
-            }
             }
         }
         // Without it the visibility asked for above isn't kept to.
@@ -159,6 +169,8 @@ private struct Tabs: View {
         // A sidebar on iPad (and in a wide window beside another app), the tab bar on iPhone and in narrow split views.
         .tabViewStyle(.sidebarAdaptable)
         .tabBarMinimizeBehavior(.onScrollDown)
+        .tint(tint)
+        .onChange(of: wide) { if !wide { nav.fold() } }
         .task(id: store.movieSources.map(\.id)) { await store.loadAllCollections() }
         .overlay(alignment: .bottom) { Notice().padding(.bottom, 96) }
         // Without the system's slide: with the fade and the phone turning at once, the player hung half way down the screen, the page above it.
@@ -191,12 +203,16 @@ private struct Stack<Root: View>: View {
     @ViewBuilder let root: Root
     private var nav: Navigator { .shared }
     @Namespace private var space
+    @AppStorage("accent") private var accent = Accent.neutral
+    @Environment(\.tabBarPlacement) private var bar
 
     var body: some View {
         NavigationStack(path: Binding(get: { nav.paths[place] ?? [] }, set: { nav.paths[place] = $0 })) {
             root.navigationDestination(for: Route.self) { PageView(route: $0).toolbarTitleDisplayMode(.inline).modifier(ZoomIn(route: $0)) }
         }
         .environment(\.zoomSpace, space)
+        .tint(accent.color)
+        .onChange(of: bar, initial: true) { if nav.place == place { Room.shared.hasSidebar = bar == .sidebar } }
         // Pages fade away slowly behind the tabs. Their glass would show every hard edge.
         .scrollEdgeEffectStyle(.soft, for: .all)
         // On the iPhone the shade under the tab bar is drawn here, always the same. The system's own follows whichever
@@ -404,9 +420,13 @@ private struct LibraryTab: View {
     }
 
     var body: some View {
+        if Platform.isPhone { list } else { AllLibrariesPage(isTab: true) }
+    }
+
+    private var list: some View {
         let all = entries
         let pinned = pins.ids.compactMap { id in all.first { $0.id == id } }
-        List {
+        return List {
             TabTitle(text: L("Library"), passed: passed).listRowInsets(EdgeInsets(top: 4, leading: pageMargin, bottom: 8, trailing: pageMargin)).listRowSeparator(.hidden).listRowBackground(Color.clear)
             if pinned.isEmpty {
                 // Nothing pinned yet: everything, as it comes.
@@ -584,6 +604,7 @@ private struct PlayerScreen: View {
 
     var body: some View {
         PlayerView()
+            .background { EscapeKey().frame(width: 1, height: 1).accessibilityHidden(true) }
             .opacity(shown ? 1 : 0)
             .presentationBackground(.clear)
             .onAppear {
@@ -625,7 +646,7 @@ enum DevTools {
             let arg = parts.count > 1 ? parts[1] : ""
             switch parts[0] {
             case "home": nav.place = .home
-            case "tab": nav.place = arg == "library" ? .library : arg == "search" ? .search : .home
+            case "tab": nav.path = []; nav.place = arg == "library" ? .library : arg == "search" ? .search : .home
             case "library":
                 nav.place = .library
                 if let source = store.sources.first(where: { $0.library.id == arg }) ?? store.sources.first { nav.open(.library(source.id)) }
@@ -691,9 +712,16 @@ enum DevTools {
                 if let view = top?.view, let page = list(view).filter({ $0.window != nil }).max(by: { $0.contentSize.height < $1.contentSize.height }) { page.setContentOffset(CGPoint(x: 0, y: Double(arg) ?? 0), animated: false) }
             case "back": nav.back()
             case "wait": try? await Task.sleep(for: .seconds(Double(arg) ?? 1))
+            // shot:/tmp/a — asks whoever drives it for a picture: puts down /tmp/a.want and goes on once that's gone.
+            case "shot":
+                let want = arg + ".want"
+                FileManager.default.createFile(atPath: want, contents: nil)
+                for _ in 0..<300 where FileManager.default.fileExists(atPath: want) { try? await Task.sleep(for: .milliseconds(100)) }
+            // place:discover|watchlist|requests|1: what the iPad's sidebar has.
+            case "place": nav.place = arg == "downloads" ? .downloads : arg == "history" ? .history : arg == "rated" ? .rated : arg == "discover" ? .discover : arg == "watchlist" ? .watchlist : arg == "requests" ? .requests : store.sources.first { $0.library.id == arg }.map { .source($0.id) } ?? .home
             case "net":
                 if let base = store.anyClient?.baseURL, let url = URL(string: base + "/dev/net?kbps=\(arg)" + (parts.count > 2 ? "&chaos=\(parts[2])" : "")) { _ = try? await URLSession.shared.data(from: url) }
-            case "stats": player.showsStats = true
+            case "stats": player.showsStats = arg != "off"
             case "airplay":
                 // Who gets a tap on the AirPlay button.
                 let window = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first

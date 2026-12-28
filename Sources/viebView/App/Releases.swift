@@ -21,10 +21,18 @@ struct Release: Identifiable {
     static var latest: Release { all[0] }
 
     static let all = [
-        Release(version: "1.22.0", day: (2026, 12, 28), time: (19, 0), headline: L("Keeps Itself Up to Date"), groups: [
+        Release(version: "1.23.0", day: (2026, 12, 28), time: (20, 0), headline: L("Keeps Itself Up to Date"), groups: [
             .init(kind: .new, notes: [
                 L("On the Mac viebView looks for new versions by itself, if you let it, and installs them. Never in the middle of a film: it waits until you close the player."),
                 L("“Check for Updates…” is in the viebView menu, and the switches for it are in About."),
+            ]),
+        ]),
+        Release(version: "1.22.0", day: (2026, 12, 28), time: (19, 30), headline: L("viebView on iPad"), groups: [
+            .init(kind: .new, notes: [
+                L("viebView is made for iPad now, not a stretched iPhone app: tabs at the top or a sidebar with your libraries and collections, and pages that use the whole width."),
+                L("In a window on iPad it follows the size: made narrow it looks like on iPhone, made wide again the sidebar is back, and the page you’re on stays open."),
+                L("The keyboard works on iPad as on the Mac: space, the arrows and all the player’s keys. Hold ⌘ to see them."),
+                L("The player on iPad has its big buttons in the middle of the picture, with 15 seconds back and 30 ahead."),
             ]),
         ]),
         Release(version: "1.21.3", day: (2026, 12, 28), time: (16, 1), headline: L("Everything They’re In"), groups: [

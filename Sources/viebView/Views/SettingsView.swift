@@ -407,7 +407,7 @@ struct PlaybackSettings: View {
         PartCard(note: "The mini player keeps playing in Picture in Picture.") {
             Switch("Pause When Leaving the App", isOn: $pausesWhenAway)
         }
-        if Platform.isPhone {
+        if Platform.isHandset {
             PartCard(note: playsUpright ? "With rotation lock on, swipe up on the picture to turn it." : nil) {
                 Switch("Allow Portrait", isOn: $playsUpright)
             }
