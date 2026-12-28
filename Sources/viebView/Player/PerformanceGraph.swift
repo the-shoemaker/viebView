@@ -36,7 +36,7 @@ struct PerformanceGraph: View {
         let shown = picked ?? samples.last
         VStack(alignment: .leading, spacing: Self.small ? 5 : 9) {
             if !isLocal {
-            line(L("Speed"), value: shown.map { $0.kbps.map { Rung.rate(Int($0)) } ?? L("idle") } ?? "–", note: shown.map { L("needs \(Rung.rate(Int($0.needs)))") }, height: Self.small ? 14 : 30, now: now, picked: picked) { size, context in
+            line(L("Speed"), value: shown.map { $0.kbps.map { Rung.rate(Int($0)) } ?? L("idle") } ?? "·", note: shown.map { L("needs \(Rung.rate(Int($0.needs)))") }, height: Self.small ? 14 : 30, now: now, picked: picked) { size, context in
                 let top = max((samples.compactMap(\.kbps).max() ?? 0), samples.map(\.needs).max() ?? 0, 1) * 1.1
                 // Under this line, it isn't enough by itself.
                 if let needs = samples.last?.needs, needs > 0 {
@@ -45,7 +45,7 @@ struct PerformanceGraph: View {
                 }
                 area(samples.map { ($0.at, $0.kbps.map { $0 / top }) }, in: size, now: now, context)
             }
-            line(L("In hand"), value: shown.map { String(format: "%.0f s", $0.ahead) } ?? "–", note: shown?.waiting == true ? L("waiting") : nil, height: Self.small ? 14 : 30, now: now, picked: picked) { size, context in
+            line(L("In hand"), value: shown.map { String(format: "%.0f s", $0.ahead) } ?? "·", note: shown?.waiting == true ? L("waiting") : nil, height: Self.small ? 14 : 30, now: now, picked: picked) { size, context in
                 let top = max(samples.map(\.ahead).max() ?? 0, 10) * 1.1
                 // Where it stood still, behind the line.
                 for sample in samples where sample.waiting {

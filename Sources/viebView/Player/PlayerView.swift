@@ -1533,7 +1533,7 @@ private struct StatsPanel: View {
     private func row(_ title: String, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(title).foregroundStyle(.white.opacity(0.55)).frame(width: PerformanceGraph.labels, alignment: .trailing)
-            Text(value.isEmpty ? "–" : value).lineLimit(1).truncationMode(.middle)
+            Text(value.isEmpty ? "·" : value).lineLimit(1).truncationMode(.middle)
         }
     }
 }

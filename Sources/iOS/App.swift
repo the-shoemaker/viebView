@@ -370,7 +370,7 @@ private struct LibraryTab: View {
     @MainActor static func name(_ source: LibraryStore.Source) -> String {
         let store = LibraryStore.shared
         guard Set(store.shown.map(\.server)).count > 1, source.server != store.mainServer, let server = store.server(source.server) else { return source.library.title }
-        return "\(source.library.title) – \(server.name)"
+        return "\(source.library.title) · \(server.name)"
     }
     private func name(_ source: LibraryStore.Source) -> String { Self.name(source) }
 

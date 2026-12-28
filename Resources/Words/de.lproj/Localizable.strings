@@ -1,5 +1,6 @@
 /* German. The English text is the key. «Quotes», ss instead of ß, and du. */
 
+"%@ to %@" = "%@ bis %@";
 "\n" = "\n";
 " · " = " · ";
 "%@ %@" = "%@ · %@";

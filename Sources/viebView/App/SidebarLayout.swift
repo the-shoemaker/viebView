@@ -30,7 +30,7 @@ final class SidebarLayout {
         let several = Set(store.shown.map(\.server)).count > 1
         func name(_ source: LibraryStore.Source) -> String {
             guard several, source.server != store.mainServer, let server = store.server(source.server) else { return source.library.title }
-            return "\(source.library.title) – \(server.name)"
+            return "\(source.library.title) · \(server.name)"
         }
         // Libraries without collections get no entry.
         let having = store.movieSources.filter { store.collections[$0.id]?.isEmpty != true && !store.usesDownloads($0.server) }

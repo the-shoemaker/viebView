@@ -832,7 +832,7 @@ struct ItemMenu: View {
                 if let url = store.client(for: item)?.webURL(item) {
                     Button(store.client(for: item)?.kind == .jellyfin ? "Open in Jellyfin" : "Open in Plex Web", systemImage: "safari") { Platform.open(url) }
                 }
-                Button("Copy Title", systemImage: "doc.on.doc") { Platform.copy(item.kind == .episode ? "\(item.showName) – \(item.episodeLabel ?? "") – \(item.title)" : item.year.map { "\(item.title) (\($0))" } ?? item.title) }
+                Button("Copy Title", systemImage: "doc.on.doc") { Platform.copy(item.kind == .episode ? "\(item.showName) · \(item.episodeLabel ?? "") · \(item.title)" : item.year.map { "\(item.title) (\($0))" } ?? item.title) }
                 Divider()
                 Button("Refresh Information", systemImage: "arrow.clockwise") { store.refresh(item) }
                 if item.kind != .collection { Button("Analyze File", systemImage: "waveform.badge.magnifyingglass") { store.refresh(item, analyze: true) } }

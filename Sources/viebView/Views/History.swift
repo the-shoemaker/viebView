@@ -85,12 +85,12 @@ enum WatchedTime {
         if calendar.isDateInToday(day) || calendar.isDateInYesterday(day) || isRecent(day) { return title(day) }
         return PartDate.day(day)
     }
-    /// One day, or from one to another: "Sunday – Today", "14.12. – 18.12.2026".
+    /// One day, or from one to another: "Sunday to Today", "14.12. to 18.12.2026".
     static func span(_ entries: [Watched]) -> String {
         guard let last = entries.map(\.at).max(), let first = entries.map(\.at).min() else { return "" }
         if Calendar.current.isDate(first, inSameDayAs: last) { return short(last) }
-        if isRecent(last) { return short(first) + " – " + short(last) }
-        return (Calendar.current.isDate(first, equalTo: last, toGranularity: .year) ? PartDate.short(first) : PartDate.day(first)) + " – " + PartDate.day(last)
+        if isRecent(last) { return L("\(short(first)) to \(short(last))") }
+        return L("\(Calendar.current.isDate(first, equalTo: last, toGranularity: .year) ? PartDate.short(first) : PartDate.day(first)) to \(PartDate.day(last))")
     }
 
     /// What covers are gathered under: this week, last week, then month by month.

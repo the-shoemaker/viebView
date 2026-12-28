@@ -3,7 +3,7 @@ import SwiftUI
 struct PageView: View {
     let route: Route
     private var store: LibraryStore { .shared }
-    private static func title(_ source: LibraryStore.Source) -> String { [source.library.title, LibraryStore.shared.server(source.server)?.name].compactMap { $0 }.joined(separator: " – ") }
+    private static func title(_ source: LibraryStore.Source) -> String { [source.library.title, LibraryStore.shared.server(source.server)?.name].compactMap { $0 }.joined(separator: " · ") }
 
     var body: some View {
         switch route {
