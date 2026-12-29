@@ -267,229 +267,19 @@ extension SortMenu where More == EmptyView {
     init(sorting: Binding<Sorting>, options: [SortOrder]) { self.init(sorting: sorting, options: options) { EmptyView() } }
 }
 
-// MARK: - Filters
-
-/// Which part of a library shows, like Plex's filters: what you've seen, genres, decades, age ratings, picture quality, studios.
-struct LibraryFilter: Hashable, RawRepresentable {
-    enum Status: String, Codable, CaseIterable { case all, unwatched, inProgress, watched
-        var title: String { switch self { case .all: L("All"); case .unwatched: L("Unwatched"); case .inProgress: L("In Progress"); case .watched: L("Watched") } }
-    }
-    var status = Status.all
-    var genres: Set<String> = []
-    var decades: Set<Int> = []
-    var ratings: Set<String> = []
-    var resolutions: Set<String> = []
-    var hdr = false
-    var studios: Set<String> = []
-    var countries: Set<String> = []
-    /// By your stars.
-    var stars: Mine.Part?
-    private var starred: Mine.Part? { Mine.isOn ? stars : nil }
-
-    init() {}
-    /// Kept as JSON. Not Codable itself: with a raw value that's JSON too, encoding would call itself forever.
-    private struct Stored: Codable {
-        var status: Status, genres: Set<String>, decades: Set<Int>, ratings: Set<String>, resolutions: Set<String>, hdr: Bool, studios: Set<String>, countries: Set<String>
-        // Missing in what was kept before there was one.
-        var stars: Mine.Part?
-    }
-    init?(rawValue: String) {
-        guard let s = try? JSONDecoder().decode(Stored.self, from: Data(rawValue.utf8)) else { return nil }
-        status = s.status; genres = s.genres; decades = s.decades; ratings = s.ratings; resolutions = s.resolutions; hdr = s.hdr; studios = s.studios; countries = s.countries; stars = s.stars
-    }
-    var rawValue: String {
-        let s = Stored(status: status, genres: genres, decades: decades, ratings: ratings, resolutions: resolutions, hdr: hdr, studios: studios, countries: countries, stars: stars)
-        return (try? JSONEncoder().encode(s)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
-    }
-
-    // Field by field: the standard one for raw values would compare JSON, where sets come out in any order.
-    static func == (a: LibraryFilter, b: LibraryFilter) -> Bool {
-        a.status == b.status && a.genres == b.genres && a.decades == b.decades && a.ratings == b.ratings && a.resolutions == b.resolutions
-            && a.hdr == b.hdr && a.studios == b.studios && a.countries == b.countries && a.stars == b.stars
-    }
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(status); hasher.combine(genres); hasher.combine(decades); hasher.combine(ratings)
-        hasher.combine(resolutions); hasher.combine(hdr); hasher.combine(studios); hasher.combine(countries); hasher.combine(stars)
-    }
-    var isEmpty: Bool { count == 0 }
-    var count: Int { (status == .all ? 0 : 1) + genres.count + decades.count + ratings.count + resolutions.count + (hdr ? 1 : 0) + studios.count + countries.count + (starred == nil ? 0 : 1) }
-
-    @MainActor func apply(_ items: [Item]) -> [Item] {
-        guard !isEmpty else { return items }
-        return items.filter { item in
-            switch status {
-            case .all: break
-            case .unwatched: if item.kind == .show ? item.unwatchedCount == 0 && (item.leafCount ?? 0) > 0 : item.isWatched || item.progress != nil { return false }
-            case .inProgress: if item.kind == .show ? !((item.viewedLeafCount ?? 0) > 0 && item.unwatchedCount > 0) : item.progress == nil { return false }
-            case .watched: if !item.isWatched { return false }
-            }
-            if let starred, !starred.holds(item) { return false }
-            if !genres.isEmpty, !genres.isSubset(of: Set(item.genres)) { return false }
-            if !decades.isEmpty, !decades.contains((item.year ?? 0) / 10 * 10) { return false }
-            if !ratings.isEmpty, !ratings.contains(item.contentRating ?? "") { return false }
-            if !resolutions.isEmpty, !resolutions.contains(item.resolutionLabel ?? "") { return false }
-            if hdr, !item.media.contains(where: { $0.hdr != nil }) { return false }
-            if !studios.isEmpty, !studios.contains(item.studio ?? "") { return false }
-            if !countries.isEmpty, Set(item.countries).isDisjoint(with: countries) { return false }
-            return true
-        }
-    }
-
-    /// 1990s
-    static func decade(_ d: Int) -> String { L("\(String(d))s") }
-
-    /// The filters that are on, as chips to take away one by one.
-    var chips: [(title: String, remove: (inout LibraryFilter) -> Void)] {
-        var all: [(String, (inout LibraryFilter) -> Void)] = []
-        if status != .all { all.append((status.title, { $0.status = .all })) }
-        if let starred { all.append((starred == .rated ? L("Rated by You") : starred == .unrated ? L("Not Rated by You") : L("Yours: \(starred.title)"), { $0.stars = nil })) }
-        for g in genres.sorted() { all.append((g, { $0.genres.remove(g) })) }
-        for d in decades.sorted() { all.append((Self.decade(d), { $0.decades.remove(d) })) }
-        for r in ratings.sorted() { all.append((r, { $0.ratings.remove(r) })) }
-        for r in resolutions.sorted() { all.append((r, { $0.resolutions.remove(r) })) }
-        if hdr { all.append(("HDR", { $0.hdr = false })) }
-        for s in studios.sorted() { all.append((s, { $0.studios.remove(s) })) }
-        for c in countries.sorted() { all.append((c, { $0.countries.remove(c) })) }
-        return all
-    }
-}
-
-/// The filter button and its popover. What can be chosen comes from the library itself, most common first.
-struct FilterButton: View {
-    @Binding var filter: LibraryFilter
-    let items: [Item]
-    @State private var open = false
-
-    var body: some View {
-        Button { open.toggle() } label: {
-            HStack(spacing: 6) {
-                Image(systemName: filter.isEmpty ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
-                Text(filter.isEmpty ? L("Filter") : L(filter.count, "\(filter.count) Filter", "\(filter.count) Filters")).contentTransition(.numericText())
-            }
-        }
-        .buttonStyle(QuietButton(small: true))
-        .tip(L("Show only some of them"))
-        .popover(isPresented: $open, arrowEdge: .bottom) { FilterPanel(filter: $filter, items: items).presentationCompactAdaptation(.popover) }
-    }
-}
-
-private struct FilterPanel: View {
-    @Binding var filter: LibraryFilter
-    let items: [Item]
-    @State private var choices = Choices()
-
-    struct Choices {
-        var genres: [String] = [], decades: [Int] = [], ratings: [String] = [], resolutions: [String] = [], studios: [String] = [], countries: [String] = [], hasHDR = false
-    }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    Text("Filter").font(.system(size: 15, weight: .bold))
-                    Spacer()
-                    if !filter.isEmpty { Button("Clear All") { change { $0 = LibraryFilter() } }.buttonStyle(.borderless) }
-                }
-                Picker("", selection: Binding(get: { filter.status }, set: { s in change { $0.status = s } })) {
-                    ForEach(LibraryFilter.Status.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented).labelsHidden()
-                if Extras.shared.mine {
-                    group(L("Your Rating"), Mine.Part.allCases.map(\.title), Set([filter.stars?.title].compactMap { $0 })) { r in change { $0.stars = $0.stars?.title == r ? nil : Mine.Part.allCases.first { $0.title == r } } }
-                }
-                group(L("Genre"), choices.genres, filter.genres) { g in change { $0.genres.formSymmetricDifference([g]) } }
-                group(L("Decade"), choices.decades.map(LibraryFilter.decade), Set(filter.decades.map(LibraryFilter.decade))) { d in change { $0.decades.formSymmetricDifference([Int(d.prefix(4)) ?? 0]) } }
-                group(L("Age Rating"), choices.ratings, filter.ratings) { r in change { $0.ratings.formSymmetricDifference([r]) } }
-                group(L("Resolution"), choices.resolutions + (choices.hasHDR ? ["HDR"] : []), filter.resolutions.union(filter.hdr ? ["HDR"] : [])) { r in
-                    change { if r == "HDR" { $0.hdr.toggle() } else { $0.resolutions.formSymmetricDifference([r]) } }
-                }
-                group(L("Country"), choices.countries, filter.countries) { c in change { $0.countries.formSymmetricDifference([c]) } }
-                group(L("Studio"), choices.studios, filter.studios) { s in change { $0.studios.formSymmetricDifference([s]) } }
-            }
-            .padding(18)
-        }
-        .frame(width: 380).frame(maxHeight: 560)
-        .task(id: items.count) {
-            let items = items
-            choices = await Task.detached(priority: .userInitiated) { Self.choices(items) }.value
-        }
-    }
-
-    private func change(_ edit: (inout LibraryFilter) -> Void) {
-        Haptics.pick()
-        withAnimation(.smooth(duration: 0.3)) { edit(&filter) }
-    }
-
-    @ViewBuilder private func group(_ title: String, _ options: [String], _ chosen: Set<String>, toggle: @escaping (String) -> Void) -> some View {
-        if options.count > 1 || !chosen.isEmpty {
-            VStack(alignment: .leading, spacing: 7) {
-                Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
-                FlowLayout(spacing: 6) {
-                    ForEach(options, id: \.self) { option in
-                        let on = chosen.contains(option)
-                        Button { toggle(option) } label: {
-                            Text(option).font(.system(size: 12, weight: on ? .semibold : .regular))
-                                .padding(.horizontal, 10).frame(height: 24)
-                                .background(Capsule().fill(on ? AnyShapeStyle(.primary) : AnyShapeStyle(.primary.opacity(0.08))))
-                                .foregroundStyle(on ? AnyShapeStyle(.background) : AnyShapeStyle(.primary))
-                                .contentShape(Capsule())
-                        }
-                        .buttonStyle(FeltButton())
-                        .accessibilityAddTraits(on ? .isSelected : [])
-                    }
-                }
-            }
-        }
-    }
-
-    nonisolated private static func choices(_ items: [Item]) -> Choices {
-        func common(_ values: [String], limit: Int) -> [String] {
-            var counts: [String: Int] = [:]
-            for v in values where !v.isEmpty { counts[v, default: 0] += 1 }
-            return counts.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }.prefix(limit).map(\.key)
-        }
-        var c = Choices()
-        c.genres = common(items.flatMap(\.genres), limit: 40).sorted()
-        c.decades = Set(items.compactMap { $0.year.map { $0 / 10 * 10 } }).sorted(by: >)
-        c.ratings = common(items.compactMap(\.contentRating), limit: 16).sorted { SortOrder.age($0) < SortOrder.age($1) }
-        let order = ["4K", "1080p", "720p", "576p", "SD"]
-        c.resolutions = Set(items.compactMap(\.resolutionLabel)).sorted { (order.firstIndex(of: $0) ?? 9) < (order.firstIndex(of: $1) ?? 9) }
-        c.hasHDR = items.contains { $0.media.contains { $0.hdr != nil } }
-        c.studios = common(items.compactMap(\.studio), limit: 24)
-        c.countries = common(items.flatMap(\.countries), limit: 16)
-        return c
-    }
-}
-
-/// Chips for the filters that are on, each with a way to take it away.
-struct FilterChips: View {
-    @Binding var filter: LibraryFilter
-    var body: some View {
-        if !filter.isEmpty {
-            FlowLayout(spacing: 6) {
-                ForEach(Array(filter.chips.enumerated()), id: \.element.title) { _, chip in
-                    Button { Haptics.pick(); withAnimation(.smooth(duration: 0.3)) { chip.remove(&filter) } } label: {
-                        HStack(spacing: 5) { Text(chip.title); Image(systemName: "xmark").font(.system(size: 8.5, weight: .bold)).foregroundStyle(.secondary) }
-                            .font(.system(size: 12, weight: .medium)).padding(.horizontal, 10).frame(height: 24)
-                            .glassEffect(.regular.interactive(), in: .capsule)
-                    }
-                    .buttonStyle(FeltButton())
-                    .accessibilityLabel("Remove filter \(chip.title)")
-                    .transition(.scale(scale: 0.8).combined(with: .opacity))
-                }
-            }
-        }
-    }
-}
-
 /// Lines of chips that wrap like words.
 struct FlowLayout: Layout {
     var spacing: CGFloat = 6
+    /// Longer than a whole line, it's cut off there.
+    private static func size(_ view: LayoutSubview, _ width: CGFloat) -> CGSize {
+        let size = view.sizeThatFits(.unspecified)
+        return size.width > width ? view.sizeThatFits(ProposedViewSize(width: width, height: nil)) : size
+    }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? 400
         var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            let size = Self.size(view, width)
             if x > 0, x + size.width > width { x = 0; y += line + spacing; line = 0 }
             x += size.width + spacing; line = max(line, size.height); widest = max(widest, x - spacing)
         }
@@ -498,7 +288,7 @@ struct FlowLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var x = bounds.minX, y = bounds.minY, line: CGFloat = 0
         for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
+            let size = Self.size(view, bounds.width)
             if x > bounds.minX, x + size.width > bounds.maxX { x = bounds.minX; y += line + spacing; line = 0 }
             view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
             x += size.width + spacing; line = max(line, size.height)

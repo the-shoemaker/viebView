@@ -594,6 +594,19 @@ enum DevTools {
                     }
                 }
             case "front": NSApp.setActivationPolicy(.regular); NSApp.activate(ignoringOtherApps: true); window?.makeKeyAndOrderFront(nil)
+            case "filterpanel": nav.pressed = "Filter"
+            // filter:<list>:<its JSON in Base64>; popscroll:<pt>: the open popover, that far down.
+            case "filter": UserDefaults.standard.set(parts.count > 2 ? Data(base64Encoded: parts[2]).flatMap { String(data: $0, encoding: .utf8) } : nil, forKey: arg)
+            // fits:<library>:<filter in Base64>: which of it that leaves.
+            case "fits":
+                if let json = Data(base64Encoded: parts.count > 2 ? parts[2] : "").flatMap({ String(data: $0, encoding: .utf8) }), let wanted = LibraryFilter(rawValue: json), let source = store.sources.first(where: { $0.library.id == arg }) {
+                    let same = LibraryFilter(rawValue: wanted.rawValue).map { $0.isLike(wanted) } ?? false
+                    print("FITS", json, wanted.apply(store.items(source) ?? []).map(\.ratingKey).sorted().joined(separator: ","), same ? "kept" : "LOST", "|", wanted.chips.map(\.title).joined(separator: " + "))
+                }
+            case "savefilter": if let f = Data(base64Encoded: parts.count > 2 ? parts[2] : "").flatMap({ LibraryFilter(rawValue: String(decoding: $0, as: UTF8.self)) }) { SavedFilters.shared.keep(f, as: arg.replacingOccurrences(of: "_", with: " ")) } else { SavedFilters.shared.all.forEach(SavedFilters.shared.remove) }
+            case "popscroll":
+                func scroller(_ v: NSView) -> NSScrollView? { (v as? NSScrollView) ?? v.subviews.lazy.compactMap(scroller).first }
+                if let pop = NSApp.windows.first(where: { $0.isVisible && String(describing: type(of: $0)).contains("Popover") })?.contentView, let page = scroller(pop) { page.contentView.scroll(to: NSPoint(x: 0, y: min(Double(arg) ?? 0, (page.documentView?.frame.height ?? 0) - page.contentView.bounds.height))); page.reflectScrolledClipView(page.contentView) }
             case "place":
                 // place:built-in, or part of another screen's name: the window in the middle of it.
                 if let s = NSScreen.screens.first(where: { $0.localizedName.lowercased().contains(arg.lowercased()) }), let w = window { w.setFrameOrigin(NSPoint(x: s.frame.midX - w.frame.width / 2, y: s.frame.midY - w.frame.height / 2)) }

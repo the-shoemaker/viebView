@@ -293,6 +293,7 @@ struct ArrangeControls: View {
     let options: [SortOrder]
     var filter: Binding<LibraryFilter>?
     var items: [Item] = []
+    var offersKinds = true
     /// Plays what's shown here in no order.
     var shuffle: (() -> Void)?
     @State private var sizing = false
@@ -302,9 +303,9 @@ struct ArrangeControls: View {
         let asList = nav.asList
         HStack(spacing: 8) {
             if let shuffle { ShuffleButton(run: shuffle, small: true) }
-            if let filter { FilterButton(filter: filter, items: items) }
+            if let filter { FilterButton(filter: filter, items: items, offersKinds: offersKinds) }
             SortMenu(sorting: $order, options: options) { if !asList { Divider(); Button("Poster Size…", systemImage: "square.resize") { sizing = true } } }
-                .popover(isPresented: $sizing, arrowEdge: .bottom) { CoverSizeSlider().frame(width: 260).padding(18).presentationCompactAdaptation(.popover) }
+                .popover(isPresented: $sizing, arrowEdge: Platform.below) { CoverSizeSlider().frame(width: 260).padding(18).presentationCompactAdaptation(.popover) }
             Button { Haptics.pick(); withAnimation(Morph.move) { nav.asList.toggle() } } label: {
                 Image(systemName: asList ? "square.grid.2x2" : "list.bullet").contentTransition(.symbolEffect(.replace.downUp))
             }
@@ -312,6 +313,8 @@ struct ArrangeControls: View {
             .tip(asList ? L("Show as grid") : L("Show as list"))
             .accessibilityLabel(asList ? "Show as grid" : "Show as list")
         }
+        // One line, whatever the text size.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }
 
@@ -514,7 +517,10 @@ struct LibraryPage: View {
     /// Under the title: which part of it.
     var tabs: AnyView?
     @AppStorage private var order: Sorting
-    @AppStorage private var filter: LibraryFilter
+    @AppStorage private var kept: LibraryFilter
+    /// A shelf opened as a page: many share a name ("Films" of everyone in the cast), and next time it's something else. So its filter goes with the page.
+    @State private var passing = LibraryFilter()
+    private let keepsFilter: Bool
     @State private var sorted: [Item] = []
     @State private var letters: [LetterSection]?
     @State private var find = ""
@@ -524,8 +530,11 @@ struct LibraryPage: View {
         self.symbol = symbol; self.options = options; self.tabs = tabs
         // Every page keeps its own order, also across restarts: a library by its id, a shelf opened as a page by its name.
         _order = AppStorage(wrappedValue: Sorting(sort ?? .title, reversed: false), key == "shelf" ? "sort.shelf.\(title)" : "sort.\(key)")
-        _filter = AppStorage(wrappedValue: LibraryFilter(), "filter.\(key)")
+        _kept = AppStorage(wrappedValue: LibraryFilter(), "filter.\(key)")
+        keepsFilter = key != "shelf"
     }
+    private var filter: LibraryFilter { keepsFilter ? kept : passing }
+    private var filtering: Binding<LibraryFilter> { keepsFilter ? $kept : $passing }
 
     var body: some View {
         Group {
@@ -539,17 +548,14 @@ struct LibraryPage: View {
                                 PageHeading(title)
                                 Text(count).font(.system(size: 13)).foregroundStyle(.secondary).monospacedDigit().contentTransition(.numericText())
                                 Spacer()
-                                ArrangeControls(order: $order, options: (options ?? SortOrder.options(for: kind)).filter { $0 != .mine || Extras.shared.mine }, filter: kind == .movie || kind == .show ? $filter : nil, items: items ?? [],
+                                ArrangeControls(order: $order, options: (options ?? SortOrder.options(for: kind)).filter { $0 != .mine || Extras.shared.mine }, filter: kind != .collection && (items?.count ?? 0) > 1 ? filtering : nil, items: items ?? [], offersKinds: tabs == nil,
                                                 shuffle: sorted.contains { [.movie, .show, .episode].contains($0.kind) } && sorted.count > 1 ? { Shuffle.begin(title, sorted) } : nil)
                             }
                             if let tabs { tabs }
-                            FilterChips(filter: $filter)
+                            FilterChips(filter: filtering)
                             if sorted.isEmpty, !find.isEmpty { NothingFound(text: find) }
                             else if sorted.isEmpty, !filter.isEmpty {
-                                ContentUnavailableView { Label("Nothing Fits", systemImage: "line.3.horizontal.decrease") } description: { Text(kind == .show ? "No show here fits all those filters." : "No film here fits all those filters.") } actions: {
-                                    Button("Clear Filters") { withAnimation(.smooth(duration: 0.3)) { filter = LibraryFilter() } }
-                                }
-                                .padding(.top, 40)
+                                NothingFits(kind: keepsFilter ? kind : nil) { filtering.wrappedValue = LibraryFilter() }
                             }
                             Covers(items: sorted, letters: letters).environment(\.sortedBy, order.usable.order)
                                 .padding(.trailing, letters != nil && Navigator.shared.asList ? 14 : 0)

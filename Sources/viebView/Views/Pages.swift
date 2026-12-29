@@ -1349,16 +1349,19 @@ struct CollectionPage: View {
 private struct CollectionGrid: View {
     let items: [Item]
     @Binding var order: Sorting
+    /// Goes with the page: the next collection is another one.
+    @State private var filter = LibraryFilter()
     @Environment(\.found) private var find
     var body: some View {
-        let found = items.found(by: find)
+        let found = filter.apply(items).found(by: find)
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("In This Collection").font(.system(size: 19, weight: .bold))
                 Spacer()
-                ArrangeControls(order: $order, options: SortOrder.options(for: .movie))
+                ArrangeControls(order: $order, options: SortOrder.options(for: .movie), filter: items.count > 1 ? $filter : nil, items: items)
             }
-            if found.isEmpty, !find.isEmpty { NothingFound(text: find) }
+            FilterChips(filter: $filter)
+            if found.isEmpty, !find.isEmpty { NothingFound(text: find) } else if found.isEmpty, !filter.isEmpty { NothingFits { filter = LibraryFilter() } }
             let _ = Extras.shared.mine
             Covers(items: order.sort(found)).environment(\.sortedBy, order.usable.order)
         }
@@ -2355,6 +2358,8 @@ struct QuietButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .lineLimit(1)
+            // Its height is fixed: with the largest text the symbols would stand over the glass.
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .foregroundStyle(.primary)
             .padding(.horizontal, round ? 0 : 14)
             .frame(width: round ? height : nil, height: height)

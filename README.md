@@ -43,7 +43,7 @@ asks whether it may look for new versions once a day. You can change that at any
 - Go on where you stopped, on this Mac or any other player of the same server.
 - Use several servers as one library. If one goes away in the middle of a film, viebView carries on from another that has it.
 - Let everybody in the house have their own account, history and Home.
-- Search, filter and sort, rate with up to five stars, and shuffle a show, a season or a collection.
+- Search, sort, and filter every list with rules you can save, rate with up to five stars, and shuffle a show, a season or a collection.
 - Look for something new in Discover, and request what's missing if you run Seerr.
 
 <p>

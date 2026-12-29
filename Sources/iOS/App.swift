@@ -675,6 +675,10 @@ enum DevTools {
                 }
                 try? await Task.sleep(for: .seconds(1)); print("SCREEN", Screens.shared.screen?.id ?? "none")
             case "press": nav.pressed = arg
+            case "savefilter": if let f = Data(base64Encoded: parts.count > 2 ? parts[2] : "").flatMap({ LibraryFilter(rawValue: String(decoding: $0, as: UTF8.self)) }) { SavedFilters.shared.keep(f, as: arg.replacingOccurrences(of: "_", with: " ")) } else { SavedFilters.shared.all.forEach(SavedFilters.shared.remove) }
+            case "watchpage": nav.open(.watchlist)
+            case "filterpanel": nav.pressed = "Filter"
+            case "filter": UserDefaults.standard.set(parts.count > 2 ? Data(base64Encoded: parts[2]).flatMap { String(data: $0, encoding: .utf8) } : nil, forKey: arg)
             case "turn": nav.stepped = Int(arg) ?? 1
             case "history": nav.open(.history)
             case "rated": nav.open(.rated)

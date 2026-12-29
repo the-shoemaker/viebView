@@ -55,6 +55,8 @@ enum Platform {
         false
         #endif
     }
+    /// For popovers that open under their button. iOS means the popover's own edge with it, the Mac the button's.
+    static var below: Edge { isTouch ? .top : .bottom }
     /// As much room as a phone has: an iPhone, or a narrow window on an iPad. Pages that ask are laid out anew when the window changes.
     @MainActor static var isPhone: Bool {
         #if os(iOS)

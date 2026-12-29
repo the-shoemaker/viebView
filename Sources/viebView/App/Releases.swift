@@ -21,9 +21,19 @@ struct Release: Identifiable {
     static var latest: Release { all[0] }
 
     static let all = [
-        Release(version: "1.24.0", day: (2026, 12, 28), time: (21, 30), headline: L("viebView in the App Store"), groups: [
+        Release(version: "1.25.0", day: (2026, 12, 29), time: (15, 1), headline: L("Filters for Every List"), groups: [
             .init(kind: .new, notes: [
-                L("viebView for iPhone and iPad comes from the App Store now, and keeps itself up to date from there."),
+                L("The watchlist, collections, your ratings, Discover and every shelf you open as a page can be filtered too: only shows, only what you haven’t watched, only one genre."),
+                L("Rules for everything else: length, year, dates, ratings, cast and crew, formats, file size, server, downloads and more. All of them have to fit, or one is enough. On Jellyfin there are none yet for cast, crew, formats and file size."),
+                L("Save a filter under a name and use it in any list. With “Sync Accounts and Settings” it’s on all your devices."),
+            ]),
+            .init(kind: .better, notes: [
+                L("On iPhone the filters open at the bottom, so you see the list change above them."),
+            ]),
+        ]),
+        Release(version: "1.24.0", day: (2026, 12, 28), time: (21, 30), headline: L("Ready for the App Store"), groups: [
+            .init(kind: .new, notes: [
+                L("viebView for iPhone and iPad is on its way to the App Store. From there it will keep itself up to date."),
                 L("On an iPhone that folds, viebView uses the whole inner display, and a film plays whichever way you hold it."),
             ]),
             .init(kind: .better, notes: [

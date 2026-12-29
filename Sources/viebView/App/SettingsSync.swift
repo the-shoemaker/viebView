@@ -22,7 +22,7 @@ import SwiftUI
     /// A person's own, and what belongs to the app as a whole. The latter, and the accounts, go along with the first person: that's viebView's own account.
     /// Not among them: whatever fits a device rather than you. Light or dark, the size of posters and subtitles, ambient light, loudness, sound and picture, qualities, downloads,
     /// notifications, haptics and layouts of windows.
-    private static let personal = ["homeShelves", "sidebarOrder", "sidebarHidden", "pinnedLibraries", "languages", "continueRemoved", "rewatching", "justStarted", "showTracks", "defaultServer", "combines", "playsFrom", "keepsInStep"]
+    private static let personal = ["homeShelves", "sidebarOrder", "sidebarHidden", "pinnedLibraries", "languages", "continueRemoved", "rewatching", "justStarted", "showTracks", "defaultServer", "combines", "playsFrom", "keepsInStep", "savedFilters"]
     private static let common = ["accent", "introSkip", "recapSkip", "creditsSkip", "findsSkips", "autoplayNext", "upNextSeconds", "upNextAtCredits", "askStillWatching", "stillWatchingAfter", "skipBack", "skipAhead", "returnSeconds", "backAfterBreak",
                                  "internetTrailers", "hidesWhenPaused", "continueLimit", "keepsRewatch", "themeMusic", "continueDays", "downloadMarks", "showsRatings", "showsMyRatings", "showsYear", "showsWatchedMarks", "hidesSpoilers", "showsFormats", "subtitleDelays", "shortcuts", "shortcutsOff"]
     /// The demo shares the app's settings with the real one: there only what has names of its own.

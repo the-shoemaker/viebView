@@ -92,7 +92,7 @@ struct Watcher: Codable, Hashable, Identifiable, Sendable {
         #if os(macOS)
         SidebarLayout.shared.reread(); Shortcuts.shared.reread()
         #endif
-        JustStarted.shared.reread()
+        JustStarted.shared.reread(); SavedFilters.shared.reread()
         LibraryStore.shared.rereadMerging()
         LibraryStore.shared.goingMoved()
     }
@@ -104,6 +104,7 @@ struct Watcher: Codable, Hashable, Identifiable, Sendable {
         JustStarted.shared.reread()
         KeptShuffles.shared.reread()
         Watchlist.shared.reread()
+        SavedFilters.shared.reread()
         HomeLayout.shared.reread()
         #if os(macOS)
         SidebarLayout.shared.reread()

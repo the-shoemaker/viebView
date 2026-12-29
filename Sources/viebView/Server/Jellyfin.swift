@@ -87,7 +87,7 @@ struct JellyfinClient: VideoClient {
     func conversionHeaders(session: String) -> [String: String] { headers }
     var kind: MediaServer.Kind { .jellyfin }
 
-    private static let listFields = "Genres,DateCreated,SortName,Studios,OfficialRating,CriticRating,CommunityRating,ProductionYear,PremiereDate,RecursiveItemCount,ChildCount,Width,Height,MediaSourceCount,Overview"
+    private static let listFields = "Genres,DateCreated,SortName,Studios,ProductionLocations,OfficialRating,CriticRating,CommunityRating,ProductionYear,PremiereDate,RecursiveItemCount,ChildCount,Width,Height,MediaSourceCount,Overview"
     private static let fullFields = "MediaSources,MediaStreams,Chapters,People,Overview,Genres,Studios,Taglines,ProductionLocations,DateCreated,SortName,RecursiveItemCount,ChildCount,Trickplay,OriginalTitle,ProviderIds"
 
     private func data(_ path: String, _ query: [(String, String)], keep: Bool) async throws -> Data {

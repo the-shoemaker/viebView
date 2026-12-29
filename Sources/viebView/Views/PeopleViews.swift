@@ -341,7 +341,7 @@ private struct WhatsTheSame: View {
 
     private static var everywhere: [(String, String)] {
         [("person.2", L("Added accounts")), ("tray.and.arrow.down", "Seerr"), ("house", L("Home and sidebar")), ("pin", L("Pinned libraries")), ("globe", L("Languages")), ("server.rack", L("Which server plays")),
-         ("forward.end", L("Skipping and Up Next")), ("shuffle", L("Shuffles you’re in")), ("photo", L("What posters show")), ("paintpalette", L("Accent color")), ("captions.bubble", L("Subtitle delays"))] + (Platform.isTouch ? [] : [("keyboard", L("Keyboard shortcuts"))])
+         ("forward.end", L("Skipping and Up Next")), ("shuffle", L("Shuffles you’re in")), ("line.3.horizontal.decrease", L("Saved filters")), ("photo", L("What posters show")), ("paintpalette", L("Accent color")), ("captions.bubble", L("Subtitle delays"))] + (Platform.isTouch ? [] : [("keyboard", L("Keyboard shortcuts"))])
     }
     private static var here: [(String, String)] {
         [("circle.lefthalf.filled", L("Light or dark")), ("textformat.size", L("Poster and subtitle size")), ("sun.max", L("Ambient light")), ("speaker.wave.2", L("Sound and loudness")), ("tv", L("Picture")),

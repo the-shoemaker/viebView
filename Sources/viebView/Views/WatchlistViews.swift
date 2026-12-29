@@ -56,22 +56,27 @@ struct WatchlistShelf: View {
 struct WatchlistPage: View {
     @AppStorage("posterWidth") private var size = CoverSize.standard
     @AppStorage("sort.watchlist") private var order = Sorting(.own, reversed: false)
+    @AppStorage("filter.watchlist") private var filter = LibraryFilter()
     private var list: Watchlist { .shared }
     private static let orders: [SortOrder] = [.own, .title, .released, .added, .audience, .critics, .length, .random]
 
     var body: some View {
         let store = LibraryStore.shared
-        let here = order.sort(list.shown.compactMap { list.local($0).map(store.fresh) })
-        let away = list.shown.filter { list.local($0) == nil }
+        let shown = list.shown, all = shown.compactMap { list.local($0).map(store.fresh) }, missing = shown.filter { list.local($0) == nil }
+        let here = order.sort(filter.apply(all))
+        // Of what isn't on a server only the name, the kind and the year are known: any other filter leaves it out.
+        let known = missing.map(\.item), fitting = Set(filter.apply(known).map(\.id)), away = filter.isEmpty ? missing : missing.filter { fitting.contains($0.item.id) }
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 HStack(alignment: .firstTextBaseline) {
                     PageHeading(L("Watchlist"))
-                    if !list.shown.isEmpty { Text("\(list.shown.count)").font(.system(size: 13)).foregroundStyle(.secondary).monospacedDigit() }
+                    if !shown.isEmpty { Text(filter.isEmpty ? "\(shown.count)" : L("\(here.count + away.count) of \(shown.count)")).font(.system(size: 13)).foregroundStyle(.secondary).monospacedDigit().contentTransition(.numericText()) }
                     Spacer()
-                    if here.count > 1 { ArrangeControls(order: $order, options: Self.orders, items: here) }
+                    if all.count > 1 || known.count > 1 { ArrangeControls(order: $order, options: Self.orders, filter: $filter, items: all + known) }
                 }
-                if list.shown.isEmpty {
+                if !shown.isEmpty { FilterChips(filter: $filter) }
+                if !shown.isEmpty, here.isEmpty, away.isEmpty { NothingFits { filter = LibraryFilter() } }
+                if shown.isEmpty {
                     ContentUnavailableView(store.showsDownloads ? "Nothing of It Downloaded" : "Nothing on Your Watchlist", systemImage: "bookmark",
                                            description: Text(store.showsDownloads ? "Without a connection, only what’s on this device is shown." : list.isAvailable ? "Add films and shows with the bookmark on their page, or in any Plex app." : "Sign in to Plex or add a Jellyfin server to keep a watchlist."))
                         .frame(maxWidth: .infinity, minHeight: 360)
@@ -88,12 +93,17 @@ struct WatchlistPage: View {
                     }
                 }
             }
-            .animation(.smooth(duration: 0.35), value: list.shown.map(\.id))
+            .animation(.smooth(duration: 0.35), value: shown.map(\.id))
             .animation(.smooth(duration: 0.3), value: order)
             .pagePadding()
         }
         .task { await list.refresh() }
     }
+}
+
+private extension Watchlist.Entry {
+    /// For filters, as far as it's known. Not on a server, it has no rating, no genre and no file.
+    var item: Item { var item = Item(kind: kind, ratingKey: "away " + id, key: "", title: title); item.year = year; return item }
 }
 
 /// On the watchlist, not on any of your servers.
