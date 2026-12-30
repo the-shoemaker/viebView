@@ -233,6 +233,7 @@ private struct NewsBell: View {
                         }
                     }
                 }
+                .modifier(FadesAtTop())
                 .frame(maxHeight: 360)
                 .fixedSize(horizontal: false, vertical: true)
                 Divider().padding(.vertical, 4)

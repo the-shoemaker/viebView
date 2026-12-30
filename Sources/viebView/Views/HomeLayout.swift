@@ -244,7 +244,7 @@ struct HomeSettings: View {
         #endif
         if !floating {
             PartCard {
-                ActionRow("Add Shelf", "Add…") { layout.adding = true }.partSpot("Add Shelf")
+                PartAction("Add Shelf", "Add…") { layout.adding = true }.partSpot("Add Shelf")
                 AskRow("Back to Standard", "Reset…", Self.standardQuestion).disabled(layout.isStandard)
             }
         }
@@ -382,7 +382,7 @@ struct ShelfEditor: View {
                     PartCard("Preview") {
                         if found.isEmpty { Text("Nothing fits yet.").foregroundStyle(.secondary) }
                         else {
-                            ScrollView(.horizontal, showsIndicators: false) {
+                            PartFadingRow {
                                 // Drawn as the shelf will be: posters, or wide pictures.
                                 HStack(spacing: 8) {
                                     ForEach(found.prefix(12)) { item in

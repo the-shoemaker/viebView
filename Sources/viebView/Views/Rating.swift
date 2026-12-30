@@ -138,6 +138,7 @@ struct RatedPage: View {
                     for id in store.connected { if let client = store.client(id) { group.addTask { (id, try? await client.rated()) } } }
                     for await (id, some) in group { if let some { found[id] = some } }
                 }
+                for (id, some) in found { found[id] = await store.onlyOn(some) }
                 guard !Task.isCancelled else { return }
                 Self.last[People.shared.current] = found
                 withAnimation(.smooth(duration: 0.3)) { parts = found; isLoaded = true }

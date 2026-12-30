@@ -856,7 +856,8 @@ final class LibraryStore {
     }
     private func demoLife(_ all: [MediaServer], user: String) -> Life {
         let made = Dictionary(uniqueKeysWithValues: all.compactMap { server in clients[server.id].map { (server.id, server.client(at: $0.baseURL)) } })
-        return Life(token: nil, plexServers: all, more: [], jellyfin: [], sources: sources, clients: made, libraries: libraries, lists: [:], collections: [:], known: [:], plexUsers: plexUsers, plexUser: user, phase: .ready)
+        return Life(token: nil, plexServers: all, more: [], jellyfin: [], sources: sources, clients: made, libraries: libraries, lists: [:], collections: [:], known: [:],
+                    plexUsers: plexUsers.contains { $0.id == user } ? plexUsers : [PlexUser(id: user, name: user.capitalized, needsPin: false)], plexUser: user, phase: .ready)
     }
     /// Development: as if someone had signed in here. A name that starts with "friend" joins with a server of its own.
     func pretendAccount(_ name: String) async {
@@ -909,7 +910,7 @@ final class LibraryStore {
 
     func loadUsers() async {
         if isDemo {
-            if plexUsers.isEmpty { plexUsers = [PlexUser(id: "1", name: "Alex", needsPin: false), PlexUser(id: "2", name: "Kids", needsPin: true)]; plexUser = "1"; nameMe() }
+            if plexUsers.isEmpty { plexUsers = [PlexUser(id: "1", name: "Alex", needsPin: false, isOwner: true), PlexUser(id: "2", name: "Kids", needsPin: true)]; plexUser = "1"; nameMe() }
             return
         }
         guard let token else { nameMe(); return }
@@ -926,6 +927,18 @@ final class LibraryStore {
         }
         if let mine, mine.id != plexUser { plexUser = mine.id }
         nameMe()
+    }
+
+    /// Who else is in someone's Plex Home, as it was when they last watched here.
+    func home(of person: Watcher) -> [PlexUser] {
+        guard person.id != People.shared.current else { return plexUsers }
+        return lives[person.id]?.plexUsers ?? (isDemo ? [] : UserDefaults.standard.data(forKey: Whose.key("plexUsers", of: person.id)).flatMap { try? JSONDecoder().decode([PlexUser].self, from: $0) } ?? [])
+    }
+    /// The Jellyfin server someone signed in to.
+    func jellyfinServer(of person: Watcher) -> MediaServer? {
+        guard person.id != People.shared.current else { return jellyfin.first }
+        if let life = lives[person.id] { return life.jellyfin.first }
+        return Keychain.read(Whose.key("jellyfin", of: person.id)).flatMap { try? JSONDecoder().decode([MediaServer].self, from: Data($0.utf8)) }?.first
     }
 
     /// Someone in the Plex Home. The first time they get a place of their own here; from then on it's theirs.
@@ -1043,12 +1056,57 @@ final class LibraryStore {
         let rest = sources.filter { !($0.server == server.id && $0.library.id == library.id) }
         // Something has to be left to watch.
         guard on || !rest.isEmpty else { notice = L("At least one library has to stay on."); return }
-        withAnimation(.smooth(duration: 0.3)) { sources = on ? rest + [Source(server: server.id, library: library)] : rest }
+        withAnimation(.smooth(duration: 0.3)) {
+            sources = on ? rest + [Source(server: server.id, library: library)] : rest
+            // Nothing of it stays behind: not in the search, not on the pages of people, not as someone else's copy.
+            if !on { let id = Source(server: server.id, library: library).id; lists[id] = nil; collections[id] = nil }
+            libraryRevision += 1
+        }
         guard anyClient != nil else { return }
         phase = .ready
         reload()
         PlayerModel.shared.serverReady()
     }
+
+    /// Without what's in a library that's switched off. Lists go by library anyway; this is for what servers answer from all of theirs:
+    /// their search, Continue Watching, the history, what's similar, what somebody appears in, collections.
+    func onlyOn(_ items: [Item]) async -> [Item] {
+        var off: [String: Set<String>] = [:]
+        for (server, all) in libraries {
+            let gone = Set(all.map(\.id)).subtracting(sources.filter { $0.server == server }.map(\.library.id))
+            if !gone.isEmpty { off[server] = gone }
+        }
+        guard !off.isEmpty, !items.isEmpty else { return items }
+        // Plex says which library something is in. Jellyfin doesn't: what's in the lists is on, and for the rest it's asked, once.
+        var listed: [String: Set<String>] = [:], unknown: [String: (server: String, key: String)] = [:]
+        func place(_ item: Item) -> (server: String, key: String)? {
+            guard item.library == nil, item.kind != .collection, item.kind != .video, let server = item.server, off[server] != nil else { return nil }
+            return (server, item.showID ?? item.ratingKey)
+        }
+        for item in items {
+            guard let (server, key) = place(item), !usesDownloads(server) else { continue }
+            if listed[server] == nil { listed[server] = Set(sources.filter { $0.server == server }.flatMap { lists[$0.id] ?? [] }.map(\.ratingKey)) }
+            if listed[server]?.contains(key) != true, homes[server + "/" + key] == nil { unknown[server + "/" + key] = (server, key) }
+        }
+        if !unknown.isEmpty {
+            let found = await withTaskGroup(of: (String, Set<String>?).self) { group in
+                for (id, one) in unknown { if let client = clients[one.server] { group.addTask { (id, try? await client.libraries(holding: one.key)) } } }
+                var all: [String: Set<String>] = [:]
+                for await (id, some) in group { if let some { all[id] = some } }
+                return all
+            }
+            homes.merge(found) { $1 }
+        }
+        return items.filter { item in
+            guard let server = item.server, let gone = off[server] else { return true }
+            if let library = item.library { return !gone.contains(library) }
+            guard let (_, key) = place(item), !usesDownloads(server), listed[server]?.contains(key) != true else { return true }
+            // It didn't say: rather one too few than something from a library you don't want to see.
+            return homes[server + "/" + key].map { $0.isDisjoint(with: gone) } ?? false
+        }
+    }
+    /// Which libraries hold something that's in none of the lists.
+    @ObservationIgnored private var homes: [String: Set<String>] = [:]
 
     /// Libraries in your own order, for the sidebar.
     func move(_ source: Source, before other: Source?) {

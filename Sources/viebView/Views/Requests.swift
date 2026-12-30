@@ -433,7 +433,8 @@ struct RequestPage: View {
         Task {
             let store = LibraryStore.shared
             if let item = store.sources.flatMap({ store.items($0) ?? [] }).first(where: { $0.ratingKey == key }) { Navigator.shared.open(item); return }
-            if let item = try? await store.anyClient?.item(key) { Navigator.shared.open(item) }
+            guard let item = try? await store.anyClient?.item(key) else { return }
+            if await store.onlyOn([item]).isEmpty { store.notice = L("“\(item.title)” is in a library that’s switched off.") } else { Navigator.shared.open(item) }
         }
     }
 }
@@ -475,8 +476,8 @@ struct RequestSettings: View {
                     .onChange(of: notify) { _, on in if on { Screens.askForNotices(.requests, switched: true); SeerrWatch.shared.look() } }
             }
             PartCard {
-                ActionRow("Unlink Seerr", "Unlink", destroys: true) { withAnimation(.smooth(duration: 0.25)) { seerr.unlink() } }.partSpot("Unlink Seerr")
-                if AccountSync.shared.isShared("requests") { ActionRow("Unlink on All Devices", "Unlink", destroys: true) { withAnimation(.smooth(duration: 0.25)) { seerr.unlink(everywhere: true) } } }
+                PartAction("Unlink Seerr", "Unlink", destroys: true) { withAnimation(.smooth(duration: 0.25)) { seerr.unlink() } }.partSpot("Unlink Seerr")
+                if AccountSync.shared.isShared("requests") { PartAction("Unlink on All Devices", "Unlink", destroys: true) { withAnimation(.smooth(duration: 0.25)) { seerr.unlink(everywhere: true) } } }
             }
         } else {
             if let gate { PartCard { SeerrGateNotice(address: gate) { address = $0; link() }.padding(.vertical, 6); token(for: gate) { link() } } }
@@ -512,7 +513,7 @@ struct RequestSettings: View {
             }
             PartCard {
                 HStack(spacing: 12) {
-                    ActionRow("Link Seerr", "Link") { link() }
+                    PartAction("Link Seerr", "Link") { link() }
                     if working { ProgressView().controlSize(.small) }
                 }
                 .disabled(working || address.trimmingCharacters(in: .whitespaces).isEmpty || (method == .key && secret.isEmpty) || (method == .jellyfin && name.isEmpty) || (method == .plex && LibraryStore.shared.plexAccountToken == nil))

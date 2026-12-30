@@ -21,6 +21,25 @@ struct Release: Identifiable {
     static var latest: Release { all[0] }
 
     static let all = [
+        Release(version: "1.25.3", day: (2026, 12, 30), time: (1, 56), headline: L("Better on Slow Connections"), groups: [
+            .init(kind: .better, notes: [
+                L("Pages open smoothly the first time too. On the Mac they and their pictures are ready as soon as the pointer rests on a cover."),
+                L("On a slow connection a film starts sooner and stops less. The quality uses more of what the connection carries, and doesn’t drop lower than it has to."),
+                L("Choosing a lower quality before the first picture is there works at once."),
+                L("Seasons say the year they’re from, and on their own page the day they began."),
+                L("The people under Accounts are grouped by the account they come from. Hold somebody, or right-click on the Mac, to watch as them or to remove them."),
+                L("On iPhone and iPad the search fields are plain, and the recommendation on Home comes in as one."),
+                L("Long lists fade out softly at the end, without a grey haze."),
+            ]),
+            .init(kind: .fixed, notes: [
+                L("Jumping to another place, or choosing another audio track, while the quality was changing could stop the film for good."),
+                L("With Jellyfin, a film in a smaller version only played from its beginning. Going on in the middle and jumping failed."),
+                L("On a very slow connection the original kept loading and nothing played."),
+                L("Libraries that are switched off still showed up in search, Continue Watching, the history and other lists."),
+                L("The player’s controls sometimes didn’t come back."),
+                L("The list of what’s synced ran over the text below it while it opened."),
+            ]),
+        ]),
         Release(version: "1.25.0", day: (2026, 12, 29), time: (15, 1), headline: L("Filters for Every List"), groups: [
             .init(kind: .new, notes: [
                 L("The watchlist, collections, your ratings, Discover and every shelf you open as a page can be filtered too: only shows, only what you haven’t watched, only one genre."),

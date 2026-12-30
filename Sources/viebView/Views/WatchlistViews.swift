@@ -56,7 +56,7 @@ struct WatchlistShelf: View {
 struct WatchlistPage: View {
     @AppStorage("posterWidth") private var size = CoverSize.standard
     @AppStorage("sort.watchlist") private var order = Sorting(.own, reversed: false)
-    @AppStorage("filter.watchlist") private var filter = LibraryFilter()
+    @AppStorage("filter.watchlist") private var filter = PartFilter()
     private var list: Watchlist { .shared }
     private static let orders: [SortOrder] = [.own, .title, .released, .added, .audience, .critics, .length, .random]
 
@@ -74,8 +74,8 @@ struct WatchlistPage: View {
                     Spacer()
                     if all.count > 1 || known.count > 1 { ArrangeControls(order: $order, options: Self.orders, filter: $filter, items: all + known) }
                 }
-                if !shown.isEmpty { FilterChips(filter: $filter) }
-                if !shown.isEmpty, here.isEmpty, away.isEmpty { NothingFits { filter = LibraryFilter() } }
+                if !shown.isEmpty { PartFilterChips(filter: $filter, kit: FilmFilter.kit) }
+                if !shown.isEmpty, here.isEmpty, away.isEmpty { NothingFits(filter: $filter) }
                 if shown.isEmpty {
                     ContentUnavailableView(store.showsDownloads ? "Nothing of It Downloaded" : "Nothing on Your Watchlist", systemImage: "bookmark",
                                            description: Text(store.showsDownloads ? "Without a connection, only what’s on this device is shown." : list.isAvailable ? "Add films and shows with the bookmark on their page, or in any Plex app." : "Sign in to Plex or add a Jellyfin server to keep a watchlist."))

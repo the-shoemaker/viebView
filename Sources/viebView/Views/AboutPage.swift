@@ -8,7 +8,7 @@ import SwiftUI
         privacy: privacy, policy: AppInfo.policy, credits: credits,
         releases: Release.all.map { one in
             func notes(_ kind: Release.Kind) -> [String] { one.groups.first { $0.kind == kind }?.notes ?? [] }
-            return PartApp.Release(one.version, day: String(format: "%04d-%02d-%02d", one.day.0, one.day.1, one.day.2), headline: one.headline, new: notes(.new), better: notes(.better), fixed: notes(.fixed))
+            return PartApp.Release(one.version, day: String(format: "%04d-%02d-%02d %02d:%02d", one.day.0, one.day.1, one.day.2, one.time.0, one.time.1), headline: one.headline, new: notes(.new), better: notes(.better), fixed: notes(.fixed))
         },
         support: AppInfo.support, website: AppInfo.website, source: AppInfo.source, logo: { AnyView(BigLogo()) })
 

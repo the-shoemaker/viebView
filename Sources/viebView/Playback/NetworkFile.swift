@@ -94,11 +94,14 @@ final class NetworkFile: NSObject, ByteSource, URLSessionDataDelegate, @unchecke
     var ahead: Int64 { get { cond.withLock { aheadLimit } } set { cond.withLock { aheadLimit = max(newValue, 32 << 20); if resting, cursor - readPosition < aheadLimit * 4 / 5 { start(at: cursor) } } } }
     private var aheadLimit: Int64 = 512 << 20
     private static let usualAhead: Int64 = 512 << 20
+    private var isHeld = false
 
     /// Another source takes over: load only what's still needed up to there, so the two don't share the connection.
-    func windDown(keeping bytes: Int64) {
+    /// `holds`: nothing more at all. What's here is played, and the other one gets the whole connection.
+    func windDown(keeping bytes: Int64, holds: Bool = false) {
         cond.withLock {
             aheadLimit = max(bytes, 1 << 20)
+            if holds { isHeld = true; if task != nil { rest() }; return }
             if task != nil, cursor - readPosition > aheadLimit, readPosition <= cursor { rest() }
         }
     }
@@ -107,6 +110,7 @@ final class NetworkFile: NSObject, ByteSource, URLSessionDataDelegate, @unchecke
     func windUp() {
         cond.withLock {
             aheadLimit = Self.usualAhead
+            isHeld = false
             if resting, cursor - readPosition < aheadLimit * 4 / 5, total < 0 || cursor < total { start(at: cursor) }
         }
     }
@@ -289,7 +293,7 @@ final class NetworkFile: NSObject, ByteSource, URLSessionDataDelegate, @unchecke
     // MARK: Downloading (call with the lock held)
 
     private func start(at offset: Int64) {
-        guard !cancelled, failure == nil else { return }
+        guard !cancelled, failure == nil, !isHeld else { return }
         task?.cancel()
         resting = false
         let offset = supportsRanges ? offset : 0
@@ -311,9 +315,11 @@ final class NetworkFile: NSObject, ByteSource, URLSessionDataDelegate, @unchecke
         flushWindow()
     }
 
-    private func flushWindow() {
+    /// A slow line brings little in a second: counted together until it's enough to tell. `last`: loading stops here.
+    private func flushWindow(last: Bool = true) {
         let elapsed = Date().timeIntervalSince(windowStart)
-        if elapsed > 0.25, windowBytes > 64 << 10 { Throughput.shared.add(bytes: windowBytes, seconds: elapsed) }
+        let tells = elapsed > 0.25 && windowBytes > 64 << 10 || elapsed > 2 && windowBytes > 8 << 10
+        if tells { Throughput.shared.add(bytes: windowBytes, seconds: elapsed) } else if !last { return }
         windowStart = Date(); windowBytes = 0
     }
 
@@ -403,6 +409,8 @@ final class NetworkFile: NSObject, ByteSource, URLSessionDataDelegate, @unchecke
             if rejections >= 3 { fail(L("The server refused the file (\(http.statusCode)).")) }
             return .cancel
         }
+        // Counted from the answer: on a line with a long way there, waiting for it says nothing about how much fits through.
+        windowStart = Date(); windowBytes = 0
         cond.broadcast()
         return .allow
     }
@@ -421,9 +429,11 @@ final class NetworkFile: NSObject, ByteSource, URLSessionDataDelegate, @unchecke
         cursor = offset
         receivedBytes += Int64(data.count)
         attempts = 0; rejections = 0; busySince = nil; silence = Silence()
+        // Nothing for a while and now again: a tunnel, not a slow line.
+        if Date().timeIntervalSince(lastProgress) > 3 { windowStart = Date(); windowBytes = 0 }
         lastProgress = Date()
         windowBytes += data.count
-        if lastProgress.timeIntervalSince(windowStart) > 1 { flushWindow() }
+        if lastProgress.timeIntervalSince(windowStart) > 1 { flushWindow(last: false) }
         cond.broadcast()
         // Far enough ahead: rest until the reader comes closer.
         if cursor - readPosition > aheadLimit, readPosition <= cursor { rest(); return }
@@ -472,16 +482,19 @@ final class Throughput: @unchecked Sendable {
     var bitsPerSecond: Double? {
         lock.withLock {
             guard let fast, let slow, Date().timeIntervalSince(last) < 600 else { return remembered }
-            return min(fast, slow)
+            return min(fast, slow, fallen)
         }
     }
     private var remembered: Double?
+    /// The last two samples. Both far below the averages: the line fell, and the averages take long to follow.
+    private var recent: [Double] = []
+    private var fallen: Double { recent.count > 1 ? recent.max()! * 1.25 : .infinity }
 
     /// Only what was measured in the last few seconds: nil before the first piece arrives.
     func fresh(within seconds: TimeInterval = 3) -> Double? {
         lock.withLock {
             guard let fast, let slow, Date().timeIntervalSince(last) < seconds else { return nil }
-            return min(fast, slow)
+            return min(fast, slow, fallen)
         }
     }
 
@@ -498,7 +511,8 @@ final class Throughput: @unchecked Sendable {
             fast = mix(fast, &weightFast, halfLife: 3)
             slow = mix(slow, &weightSlow, halfLife: 10)
             last = Date()
-            remembered = min(fast!, slow!)
+            recent = recent.suffix(1) + [bps]
+            remembered = min(fast!, slow!, fallen)
         }
         let value = bitsPerSecond
         DispatchQueue.main.async { UserDefaults.standard.set(value, forKey: "lastThroughput") }
@@ -508,7 +522,7 @@ final class Throughput: @unchecked Sendable {
     func atLeast(_ bps: Double) {
         lock.withLock {
             guard let current = remembered, bps > current else { if remembered == nil { remembered = bps }; return }
-            fast = max(fast ?? bps, bps); slow = max(slow ?? bps, bps); remembered = bps; last = Date()
+            fast = max(fast ?? bps, bps); slow = max(slow ?? bps, bps); recent = []; remembered = bps; last = Date()
         }
     }
 
@@ -526,7 +540,7 @@ final class Throughput: @unchecked Sendable {
         add(bytes: Int(bps * 2 / 8), seconds: 2)
     }
 
-    func forget() { lock.withLock { fast = nil; slow = nil; weightFast = 0; weightSlow = 0; remembered = nil } }
+    func forget() { lock.withLock { fast = nil; slow = nil; weightFast = 0; weightSlow = 0; recent = []; remembered = nil } }
 
     init() { remembered = UserDefaults.standard.object(forKey: "lastThroughput") as? Double }
 }
@@ -538,6 +552,12 @@ final class TransferTiming: NSObject, URLSessionTaskDelegate, @unchecked Sendabl
     private let lock = NSLock()
     private var task: URLSessionTask?
     var cameIn: Int64 { lock.withLock { task }?.countOfBytesReceived ?? 0 }
+    /// How much of it is here, 0 to 1, if the server said how long it is.
+    var share: Double {
+        guard let task = lock.withLock({ task }), task.countOfBytesExpectedToReceive > 0 else { return 0 }
+        return min(1, Double(task.countOfBytesReceived) / Double(task.countOfBytesExpectedToReceive))
+    }
+    func cancel() { lock.withLock { task }?.cancel() }
     func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) { lock.withLock { self.task = task } }
     func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
         guard let last = metrics.transactionMetrics.last, let start = last.responseStartDate, let end = last.responseEndDate else { return }
@@ -545,8 +565,6 @@ final class TransferTiming: NSObject, URLSessionTaskDelegate, @unchecked Sendabl
     }
 }
 
-/// A conversion the server makes while sending it: an HLS playlist of short pieces, fetched one after the other and
-/// read as one stream. Not seekable: a jump starts a new conversion.
 /// A conversion the server makes as HLS, fetched piece by piece. What's been fetched is kept, behind the place
 /// being read too (up to a limit), so a jump back or a little ahead within it plays at once from memory instead of
 /// having the server start converting again. Read through a `Reader`; a jump makes a new one at a piece's start.
@@ -592,16 +610,31 @@ final class HLSStream: @unchecked Sendable {
     private var aheadSeconds = 900.0
     /// Small pieces are measured together: one alone is over too quickly to tell.
     private var pendingBytes = 0, pendingSeconds = 0.0
+    /// What was measured of the piece on its way already, and when it was last looked at.
+    private var looked: (of: ObjectIdentifier, at: Date, bytes: Int64)?
+    private var countedBytes: Int64 = 0, countedSeconds = 0.0
+
+    /// Where to begin, for a list that has the whole film.
+    private let from: Double
+    /// Where the first piece begins, once the list is here.
+    private var firstBegins: Double?
+    var begins: Double? { cond.withLock { firstBegins } }
 
     /// Fetch nothing that begins after this many seconds of the conversion.
     private var stopAt = Double.infinity
 
     /// Another source takes over at `seconds` into this conversion: fetch only what's still needed up to there.
-    func windDown(until seconds: Double) { cond.withLock { stopAt = seconds; cond.broadcast() } }
+    /// `now`: and what's on its way for after that isn't waited for, it only takes from the other.
+    func windDown(until seconds: Double, now: Bool = false) {
+        let late = cond.withLock { stopAt = seconds; cond.broadcast(); return now && fetchedSeconds >= seconds ? underway : nil }
+        late?.cancel()
+    }
     func windUp() { cond.withLock { stopAt = .infinity } }
 
     /// `after`: the conversion this one replaces is being stopped. Asked for before that's done, the server may turn the new one away.
-    init(url: URL, headers: [String: String], after: Task<Void, Never>? = nil) {
+    /// `from`: the piece to begin with, by its time, if the list has the whole film.
+    init(url: URL, headers: [String: String], from: Double = 0, after: Task<Void, Never>? = nil) {
+        self.from = from
         self.url = url
         self.headers = headers
         worker = Task.detached(priority: .userInitiated) { [weak self] in
@@ -618,6 +651,45 @@ final class HLSStream: @unchecked Sendable {
 
     /// Seconds fetched beyond what the demuxer has taken.
     var secondsAhead: Double { cond.withLock { max(0, fetchedSeconds - readSeconds) } }
+
+    /// Seconds of the film that have come in, with the share of the piece on its way. Nil before the first bytes of film.
+    var arrivedSeconds: Double? {
+        cond.withLock {
+            let share = underwaySeconds * (underway?.share ?? 0)
+            return receivedBytes > 0 || share > 0 ? fetchedSeconds + share : nil
+        }
+    }
+    /// How much of the piece on its way is here already.
+    var share: Double { cond.withLock { underwaySeconds > 0 ? underway?.share ?? 0 : 1 } }
+    private var underwaySeconds = 0.0
+
+    /// How long until the next piece is all here, going by the size of the last one and the line. Nil if there's nothing to go by.
+    var secondsToNext: Double? {
+        guard let bps = Throughput.shared.bitsPerSecond, bps > 0 else { return nil }
+        return cond.withLock {
+            guard !finished, fetchedSeconds < stopAt, let last = pieces.last, last.end > last.start else { return nil }
+            let size = Double(last.data.count) * (underwaySeconds > 0 ? underwaySeconds / (last.end - last.start) : 1)
+            return max(0, size - Double(underwaySeconds > 0 ? underway?.cameIn ?? 0 : 0)) * 8 / bps
+        }
+    }
+
+    /// Measures the piece on its way, now and then: a big one on a slow line takes so long that waiting for its end would be too late.
+    func look() {
+        let sample: (Int64, Double)? = cond.withLock {
+            guard underwaySeconds > 0, let underway else { looked = nil; return nil }
+            let now = Date(), here = underway.cameIn, id = ObjectIdentifier(underway)
+            guard here > 0 else { return nil }
+            guard let last = looked, last.of == id else { looked = (id, now, here); return nil }
+            let bytes = here - last.bytes, seconds = now.timeIntervalSince(last.at)
+            // Nothing for a while: a tunnel, not a slow line.
+            if bytes == 0 { if seconds > 3 { looked = (id, now, here); countedSeconds += seconds }; return nil }
+            guard seconds > 1 && bytes > 64 << 10 || seconds > 2 && bytes > 8 << 10 else { return nil }
+            looked = (id, now, here)
+            countedBytes += bytes; countedSeconds += seconds
+            return (bytes, seconds)
+        }
+        if let sample { Throughput.shared.add(bytes: Int(sample.0), seconds: sample.1) }
+    }
 
     /// The first reader, from the conversion's start.
     func start() -> Reader { let r = Reader(self); cond.withLock { reader = r }; return r }
@@ -697,6 +769,8 @@ final class HLSStream: @unchecked Sendable {
             guard let owner else { return -1 }
             return owner.read(for: self, into: buffer, count: count)
         }
+        /// What's here and not yet read, and how long until the next piece, in seconds.
+        var supply: (here: Double, next: Double)? { owner.flatMap { stream in stream.secondsToNext.map { (stream.secondsAhead, $0) } } }
         func seek(to offset: Int64) -> Int64 { -1 }
         func size() -> Int64 { -1 }
         func interrupt() { lock.withLock { interrupted = true }; owner?.wake() }
@@ -735,6 +809,11 @@ final class HLSStream: @unchecked Sendable {
         while !Task.isCancelled {
             let answer: (Data, HTTPURLResponse, TimeInterval?)?
             do { answer = try await fetch(url, timeout: starting ? 12 : 60) } catch {
+                if (error as? URLError)?.code == .cancelled {
+                    // Another one takes over: only if it doesn't come is this asked for again.
+                    while !Task.isCancelled, cond.withLock({ fetchedSeconds >= stopAt }) { try? await Task.sleep(for: .milliseconds(100)) }
+                    continue
+                }
                 if starting, (error as? URLError)?.code == .timedOut {
                     cond.withLock { isStuck = true; failure = L("The server didn’t start the conversion."); cond.broadcast() }
                     return nil
@@ -783,16 +862,24 @@ final class HLSStream: @unchecked Sendable {
         var done = 0
         var variant = url
         while !Task.isCancelled {
+            let asked = ContinuousClock.now
             guard let list = await playlist(variant, starting: variant == url) else { return }
             variant = list.at
+            if from > 0, done == 0, cond.withLock({ firstBegins == nil }) {
+                var start = 0.0
+                for segment in list.segments.dropLast() where start + segment.seconds <= from + 0.05 { start += segment.seconds; done += 1 }
+                cond.withLock { fetchedSeconds = start; readSeconds = start; firstBegins = start }
+            }
             let todo = Array(list.segments.dropFirst(done))
             for segment in todo {
                 // Not too far ahead: the server only converts what's asked for anyway.
                 while !Task.isCancelled { if cond.withLock({ aheadBytes() < limit && fetchedSeconds - readSeconds < aheadSeconds && fetchedSeconds < stopAt }) { break }; try? await Task.sleep(for: .milliseconds(200)) }
+                cond.withLock { underwaySeconds = segment.seconds; countedBytes = 0; countedSeconds = 0; looked = nil }
                 guard let (data, took) = await patiently(segment.url) else { return }
-                if let took, took > 0 {
-                    pendingBytes += data.count; pendingSeconds += took
-                    if pendingBytes > 256 << 10, pendingSeconds > 0.05 { Throughput.shared.add(bytes: pendingBytes, seconds: pendingSeconds); pendingBytes = 0; pendingSeconds = 0 }
+                let counted = cond.withLock { underwaySeconds = 0; return (bytes: countedBytes, seconds: countedSeconds) }
+                if let took, took > counted.seconds, data.count > counted.bytes {
+                    pendingBytes += data.count - Int(counted.bytes); pendingSeconds += took - counted.seconds
+                    if pendingBytes > 256 << 10 && pendingSeconds > 0.05 || pendingBytes > 8 << 10 && pendingSeconds > 2 { Throughput.shared.add(bytes: pendingBytes, seconds: pendingSeconds); pendingBytes = 0; pendingSeconds = 0 }
                 }
                 cond.withLock {
                     pieces.append((fetchedSeconds, fetchedSeconds + segment.seconds, data)); stored += data.count; receivedBytes += Int64(data.count)
@@ -803,7 +890,8 @@ final class HLSStream: @unchecked Sendable {
                 done += 1
             }
             if list.ended { cond.withLock { finished = true; cond.broadcast() }; return }
-            try? await Task.sleep(for: .seconds(1))
+            // Once a second is enough to ask for more. Fetching what was in the list took longer than that on a slow line: no time to lose then.
+            try? await Task.sleep(until: asked + .seconds(1), clock: .continuous)
         }
     }
 }

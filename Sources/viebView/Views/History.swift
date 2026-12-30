@@ -26,6 +26,7 @@ struct Watched: Identifiable, Equatable, Sendable {
             }
             for await items in group { if let items { found += items; answered += 1 } }
         }
+        found = await store.onlyOn(found)
         guard who == People.shared.current else { return }
         var new = found.compactMap { item in item.lastViewedAt.map { Watched(item: item, at: Date(timeIntervalSince1970: TimeInterval($0))) } }.sorted { $0.at > $1.at }
         if answered == 0, !servers.isEmpty { failed = true; if entries == nil { entries = [] }; return }

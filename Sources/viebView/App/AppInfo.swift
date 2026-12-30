@@ -19,7 +19,8 @@ enum AppInfo {
     /// For pictures of the demo: covers look as if the pointer were on them.
     static let pretendsHover = isDemo && UserDefaults.standard.bool(forKey: "hovered")
     /// Where downloads and everything else lie.
-    static let folder = isDemo ? "viebView-demo" : "viebView"
+    /// A copy with the former identifier keeps the folder it has: its downloads are in there.
+    static let folder = isDemo ? "viebView-demo" : Bundle.main.bundleIdentifier == "app.glassfin.GlassFin" ? "GlassFin" : "viebView"
     static var version: String { Release.latest.version }
     static var build: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1" }
     static let support = URL(string: "https://nsbmedia.ch/support")!

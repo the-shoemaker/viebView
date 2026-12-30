@@ -18,6 +18,7 @@ final class NowPlaying {
 
     /// Once, as the player is made.
     func start() {
+        guard AppInfo.showsNowPlaying, !AppInfo.staysQuiet else { return }
         let center = MPRemoteCommandCenter.shared()
         func on(_ command: MPRemoteCommand, _ action: @escaping @MainActor (PlayerModel) -> Void) {
             command.addTarget { _ in

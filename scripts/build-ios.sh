@@ -5,6 +5,7 @@
 #   scripts/build-ios.sh --install [name]   for a connected iPhone (its name or id), and installs it there
 #   scripts/build-ios.sh --project          only makes the Xcode project for devices, for scripts/release-ios.sh
 #
+# VIEBVIEW_IOS_ID: another identifier, for installing over a copy that has one.
 # Signing uses the team of your Apple Development certificate, or DEVELOPMENT_TEAM.
 set -euo pipefail
 
@@ -26,6 +27,7 @@ if [[ "$PLATFORM" == iphoneos ]]; then
   TEAM="${DEVELOPMENT_TEAM:-$(security find-certificate -c "Apple Development" -p 2>/dev/null | openssl x509 -noout -subject 2>/dev/null | sed -nE 's/.*OU ?= ?([A-Z0-9]{10}).*/\1/p')}"
   [[ -n "$TEAM" ]] || { echo "✗ Set DEVELOPMENT_TEAM to your Apple team id"; exit 1; }
   ARGS+=(-destination "generic/platform=iOS" -allowProvisioningUpdates "DEVELOPMENT_TEAM=$TEAM")
+  [[ -z "${VIEBVIEW_IOS_ID:-}" ]] || ARGS+=("PRODUCT_BUNDLE_IDENTIFIER=$VIEBVIEW_IOS_ID")
 else
   ARGS+=(-destination "generic/platform=iOS Simulator" CODE_SIGNING_ALLOWED=NO)
 fi

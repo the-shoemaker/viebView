@@ -68,7 +68,7 @@ def find_version(app, create=False):
     versions = api("GET", f"/v1/apps/{app}/appStoreVersions?filter[platform]=IOS&limit=5")["data"]
     for v in versions:
         if v["attributes"]["versionString"] == VERSION: return v
-    editable = [v for v in versions if v["attributes"]["appVersionState"] == "PREPARE_FOR_SUBMISSION"]
+    editable = [v for v in versions if v["attributes"]["appVersionState"] in ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED")]
     values = {"versionString": VERSION, "releaseType": "MANUAL", "copyright": LISTING["copyright"]}
     if not create: sys.exit(f"No version {VERSION} there yet: run texts first.")
     if editable: return api("PATCH", f"/v1/appStoreVersions/{editable[0]['id']}", item("appStoreVersions", values, editable[0]["id"]))["data"]

@@ -151,27 +151,12 @@ private struct SettingsMotion: ViewModifier {
 
 // MARK: - Rows
 
-/// A row that does something: with a button at its end on the Mac, the row itself on iPhone and iPad.
-struct ActionRow: View {
-    let title: LocalizedStringResource, verb: LocalizedStringResource
-    var destroys = false
-    let run: () -> Void
-    init(_ title: LocalizedStringResource, _ verb: LocalizedStringResource, destroys: Bool = false, run: @escaping () -> Void) { self.title = title; self.verb = verb; self.destroys = destroys; self.run = run }
-    var body: some View {
-        #if os(macOS)
-        LabeledContent { Button(role: destroys ? .destructive : nil, action: run) { Text(verb) } } label: { Text(title) }
-        #else
-        Button(role: destroys ? .destructive : nil, action: run) { Text(title).foregroundStyle(destroys ? Color.red : .primary) }.buttonStyle(PartRowButtonStyle())
-        #endif
-    }
-}
-
-/// The same, and it asks first.
+/// A row that does something (`PartAction`), and asks first.
 struct AskRow: View {
     let title: LocalizedStringResource, verb: LocalizedStringResource, question: Question
     @State private var asked: Question?
     init(_ title: LocalizedStringResource, _ verb: LocalizedStringResource, _ question: Question) { self.title = title; self.verb = verb; self.question = question }
-    var body: some View { ActionRow(title, verb, destroys: true) { asked = question }.asks($asked) }
+    var body: some View { PartAction(title, verb, destroys: true) { asked = question }.asks($asked) }
 }
 
 /// The same with a choice.
@@ -245,10 +230,10 @@ struct SourcesSettings: View {
             }
         }
         PartCard {
-            if !store.hasPlex { ActionRow("Sign In with Plex", "Sign In…") { leave { store.beginSignIn() } }.partSpot("Sign In with Plex") }
-            ActionRow("Add Jellyfin Server", "Add…") { leave { store.joining = .together; nav.addsJellyfin = true; nav.showMain() } }.partSpot("Add Jellyfin Server")
+            if !store.hasPlex { PartAction("Sign In with Plex", "Sign In…") { leave { store.beginSignIn() } }.partSpot("Sign In with Plex") }
+            PartAction("Add Jellyfin Server", "Add…") { leave { store.joining = .together; nav.addsJellyfin = true; nav.showMain() } }.partSpot("Add Jellyfin Server")
             if let plex = store.servers.first(where: { $0.kind == .plex }), store.hasPlex { AskRow("Sign Out of Plex", "Sign Out…", leaving(plex)).partSpot("Sign Out of Plex") }
-            ActionRow("Reload Library", "Reload") { Haptics.tap(); store.reload() }.partSpot("Reload Library")
+            PartAction("Reload Library", "Reload") { Haptics.tap(); store.reload() }.partSpot("Reload Library")
         }
         .task { await store.lookAround() }
         .task { await store.loadUsers() }
@@ -274,9 +259,7 @@ struct GeneralSettings: View {
             Switch("Warn When a Server Is Unreachable", isOn: $showsOutage)
         }
         PartPermissions("Permissions", Screens.permissions)
-        PartCard {
-            ActionRow("Show Welcome Again", "Show…") { leave { Screens.welcomeAgain() } }.partSpot("Show Welcome Again")
-        }
+        PartWelcomeAgain { leave { Screens.welcomeAgain() } }
     }
 }
 

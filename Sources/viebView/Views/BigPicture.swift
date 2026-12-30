@@ -775,7 +775,8 @@ private struct HeroPair<Choices: View>: View {
     }
 
     /// On an upright card a half is always as wide, so the words stay where they are and only the title grows or shrinks, as a picture of itself:
-    /// its lines never break anew. It makes room below for the buttons, which come once it's out of their way.
+    /// its lines never break anew. The buttons hang below them, under the edge as long as the half is closed, and all of it rises as one.
+    /// Coming on their own, they faded in at one place first and then went up after the words had long arrived.
     private func upright(_ item: Item, at i: Int, whole: CGFloat, strip: CGFloat) -> some View {
         let opened = isOpen(item), inner = size.width - 30
         return ZStack(alignment: .bottomLeading) {
@@ -795,11 +796,8 @@ private struct HeroPair<Choices: View>: View {
             }
             .padding(.bottom, 50 * whole)
             .allowsHitTesting(opened && isCurrent && shade < 0.3)
-            // They come in their own time, rising a little into place once the words are nearly out of their way, and go at once.
-            // Tied to how far the half is open, they were all there within three or four frames.
             HeroButtons(pick: pick, item: item, wide: wide, touch: touch).compositingGroup()
-                .opacity(opened ? 1 : 0).offset(y: opened ? 0 : 12)
-                .animation(opened ? .easeInOut(duration: 0.4).delay(0.16) : .easeOut(duration: 0.14), value: opened)
+                .opacity(min(max(whole, 0), 1)).offset(y: 50 * (1 - whole))
                 .allowsHitTesting(opened && isCurrent && shade < 0.3).accessibilityHidden(!opened)
         }
         .frame(width: inner, alignment: .bottomLeading)

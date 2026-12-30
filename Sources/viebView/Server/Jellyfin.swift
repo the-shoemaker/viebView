@@ -143,6 +143,11 @@ struct JellyfinClient: VideoClient {
         }
     }
 
+    func libraries(holding id: String) async throws -> Set<String> {
+        let above = try JSONDecoder().decode([PlexRecord].self, from: try await data("/Items/\(id)/Ancestors", [], keep: true))
+        return Set(above.compactMap { $0.string("Id") })
+    }
+
     func state(_ library: Library) async throws -> String {
         let box = try await get("/Items", [("ParentId", library.id), ("IncludeItemTypes", library.kind == .shows ? "Episode" : "Movie"), ("Recursive", "true"),
                                            ("SortBy", "DateCreated"), ("SortOrder", "Descending"), ("Limit", "1"), ("EnableTotalRecordCount", "true")], keep: false)
@@ -291,13 +296,15 @@ struct JellyfinClient: VideoClient {
     func fileURL(_ item: Item, media: Media, part: Part) -> URL? {
         HTTP.url(baseURL + "/Videos/\(item.ratingKey)/stream", [("static", "true"), ("MediaSourceId", media.id)])
     }
+    /// Told where to start (`StartTimeTicks`), the server turns every piece away: the list has all of the film, and the one wanted is asked for.
+    var listsWholeFilm: Bool { true }
     func conversion(_ r: ConversionRequest) -> URL? {
         var query = [
             ("MediaSourceId", r.media.id), ("DeviceId", PlexIdentity.clientID), ("PlaySessionId", r.session), ("api_key", token),
             ("VideoCodec", r.copyVideo ? "hevc,h264" : r.hevc ? "hevc,h264" : "h264"), ("AudioCodec", r.hevc ? "aac" : "aac,ac3,eac3"), ("TranscodingMaxAudioChannels", "6"), ("SegmentContainer", r.hevc ? "mp4" : "ts"), ("MinSegments", "1"), ("BreakOnNonKeyFrames", "false"),
             ("VideoBitrate", "\((r.copyVideo ? 400_000 : r.bitrate) * 1000)"), ("AudioBitrate", "\((r.copyVideo ? 1536 : r.audioKbps) * 1000)"),
             ("MaxWidth", "\(r.copyVideo ? 7680 : r.width)"), ("MaxHeight", "\(r.copyVideo ? 4320 : r.height)"),
-            ("StartTimeTicks", "\(Int64(r.offset * 10_000_000))"), ("AllowVideoStreamCopy", r.copyVideo ? "true" : "false"), ("AllowAudioStreamCopy", r.copyVideo ? "true" : "false"),
+            ("AllowVideoStreamCopy", r.copyVideo ? "true" : "false"), ("AllowAudioStreamCopy", r.copyVideo ? "true" : "false"),
             ("h264-profile", "high,main"), ("h264-level", "51"),
         ]
         if let audio = r.audio { query.append(("AudioStreamIndex", audio.id)) }

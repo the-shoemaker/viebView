@@ -68,11 +68,13 @@ import UserNotifications
         usedBefore = kept.keys.contains { key in !["NS", "Apple", "com.apple", "WebKit", "PK", "INNext"].contains { key.hasPrefix($0) } }
     }
     static func start() {
-        guard !AppInfo.isDriven, !AppInfo.isDemo else { return }
+        // VIEBVIEW_FRESH: a test copy that starts like a new user's.
+        let isFresh = AppInfo.environment["VIEBVIEW_FRESH"] != nil
+        guard isFresh || !AppInfo.isDriven && !AppInfo.isDemo else { return }
         #if os(macOS)
         Updater.shared.start()
         #endif
-        shared.start(isNewUser: !usedBefore && !LibraryStore.shared.isSignedIn)
+        shared.start(isNewUser: !usedBefore && (isFresh || !LibraryStore.shared.isSignedIn))
     }
     static func welcomeAgain() { shared.show(.welcome) }
 

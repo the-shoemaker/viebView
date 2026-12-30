@@ -134,8 +134,8 @@ struct Shuffle {
         let store = LibraryStore.shared
         Task {
             if item.kind == .collection {
-                guard let items = try? await store.client(for: item)?.collectionItems(item.ratingKey) else { store.notice = L("The collection couldn’t be loaded."); return }
-                begin(item.title, items)
+                guard let all = try? await store.client(for: item)?.collectionItems(item.ratingKey) else { store.notice = L("The collection couldn’t be loaded."); return }
+                begin(item.title, await store.onlyOn(all))
                 return
             }
             guard let show = item.showID, let found = try? await Copies.shared.episodes(ofShow: show, on: item.server) else { store.notice = L("The episodes couldn’t be loaded."); return }

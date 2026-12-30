@@ -100,7 +100,9 @@ enum HTTP {
 
 // MARK: - plex.tv account
 
-struct PlexUser: Identifiable, Equatable, Sendable, Codable { let id: String, name: String, needsPin: Bool; var picture: URL? }
+struct PlexUser: Identifiable, Equatable, Sendable, Codable { let id: String, name: String, needsPin: Bool; var picture: URL?
+    /// The Plex Home is theirs. Nil in what was kept before this was asked for.
+    var isOwner: Bool? }
 
 enum PlexAccount {
     struct Pin: Sendable {
@@ -130,7 +132,7 @@ enum PlexAccount {
         let answer = try JSONDecoder().decode(PlexRecord.self, from: data)
         return answer.records("users").compactMap { r in
             guard let id = r.string("uuid"), let name = r.string("friendlyName") ?? r.string("title") ?? r.string("username") else { return nil }
-            return PlexUser(id: id, name: name, needsPin: r.bool("protected"), picture: r.string("thumb").flatMap { $0.hasPrefix("http") ? URL(string: $0) : nil })
+            return PlexUser(id: id, name: name, needsPin: r.bool("protected"), picture: r.string("thumb").flatMap { $0.hasPrefix("http") ? URL(string: $0) : nil }, isOwner: r.bool("admin"))
         }
     }
 
@@ -608,7 +610,8 @@ struct PlexClient: VideoClient {
             art: r.string("art"), showThumb: kind == .episode ? r.string("grandparentThumb") ?? r.string("parentThumb") : kind == .season ? r.string("parentThumb") : nil,
             showArt: r.string("grandparentArt") ?? (kind == .season ? r.string("parentArt") : nil), logo: logo,
             index: r.int("index"), parentIndex: r.int("parentIndex"), duration: r.number("duration"),
-            year: r.int("year") ?? r.int("parentYear"), released: r.string("originallyAvailableAt"),
+            // Of a season it only says the show's year.
+            year: r.int("year") ?? (kind == .season ? nil : r.int("parentYear")), released: r.string("originallyAvailableAt"),
             addedAt: r.int("addedAt"), updatedAt: r.int("updatedAt"), lastViewedAt: r.int("lastViewedAt"),
             viewOffset: r.number("viewOffset"), viewCount: r.int("viewCount"), leafCount: r.int("leafCount"), viewedLeafCount: r.int("viewedLeafCount"),
             childCount: r.int("childCount"), contentRating: r.string("contentRating"), studio: r.string("studio"),

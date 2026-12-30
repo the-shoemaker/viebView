@@ -206,9 +206,33 @@ struct Sorting: RawRepresentable, Hashable {
         if Extras.shared.watchedMarks, item.unwatchedCount > 0, (item.viewedLeafCount ?? 0) > 0 { return [years, L("\(item.unwatchedCount) left")].compactMap { $0 }.joined(separator: " · ") }
         return years ?? ""
     case .collection: return item.leafCount.map { L($0, "\($0) item", "\($0) items") } ?? ""
-    case .season: return item.leafCount.map { L($0, "\($0) episode", "\($0) episodes") } ?? ""
+    case .season: return [item.released.map { String($0.prefix(4)) }, item.leafCount.map { L($0, "\($0) episode", "\($0) episodes") }].compactMap { $0 }.joined(separator: " · ")
     case .episode: return [item.episodeLabel, item.seconds > 0 ? item.seconds.spoken : nil].compactMap { $0 }.joined(separator: " · ")
     default: return Extras.shared.year ? item.year.map(String.init) ?? "" : ""
+    }
+}
+
+/// A list under a title on the same ground fades out on its way up, as `PartFade` says: long, eased, and only once something has gone past the top.
+/// `under`: how far it goes on behind the title. `clear`: what's left above that, where nothing shows any more.
+struct FadesAtTop: ViewModifier {
+    var under: CGFloat = 0, clear: CGFloat = 0
+    /// Without a title the list runs up to the panel's edge.
+    var titled = true
+    /// How much of the fade reaches below the title. It grows with what has gone up, so a row is never cut off and none is pale at rest.
+    @State private var reach: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: CGFloat.self) { min(max(($0.contentOffset.y + $0.contentInsets.top) * 2, 0), 44) } action: { reach = $1 }
+            .mask {
+                VStack(spacing: 0) {
+                    Color.clear.frame(height: clear)
+                    PartFade.edge(.top).frame(height: titled ? under + reach : 0)
+                    Color.black
+                }
+                // Measured from where the title is: above it, a popover has a strip of its own at the side of its arrow.
+                .ignoresSafeArea(edges: titled ? [.bottom, .horizontal] : .all)
+            }
     }
 }
 
@@ -265,33 +289,4 @@ struct SortMenu<More: View>: View {
 }
 extension SortMenu where More == EmptyView {
     init(sorting: Binding<Sorting>, options: [SortOrder]) { self.init(sorting: sorting, options: options) { EmptyView() } }
-}
-
-/// Lines of chips that wrap like words.
-struct FlowLayout: Layout {
-    var spacing: CGFloat = 6
-    /// Longer than a whole line, it's cut off there.
-    private static func size(_ view: LayoutSubview, _ width: CGFloat) -> CGSize {
-        let size = view.sizeThatFits(.unspecified)
-        return size.width > width ? view.sizeThatFits(ProposedViewSize(width: width, height: nil)) : size
-    }
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? 400
-        var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0
-        for view in subviews {
-            let size = Self.size(view, width)
-            if x > 0, x + size.width > width { x = 0; y += line + spacing; line = 0 }
-            x += size.width + spacing; line = max(line, size.height); widest = max(widest, x - spacing)
-        }
-        return CGSize(width: proposal.width ?? widest, height: y + line)
-    }
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, line: CGFloat = 0
-        for view in subviews {
-            let size = Self.size(view, bounds.width)
-            if x > bounds.minX, x + size.width > bounds.maxX { x = bounds.minX; y += line + spacing; line = 0 }
-            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-            x += size.width + spacing; line = max(line, size.height)
-        }
-    }
 }

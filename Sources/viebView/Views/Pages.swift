@@ -636,6 +636,32 @@ struct MoviePage: View {
         return Order.line(of: episode, in: whole)
     }
 
+    private static func load(_ start: Item) async throws -> Item {
+        guard let client = LibraryStore.shared.client(for: start), let full = try await client.item(start.ratingKey) else { return start }
+        return full
+    }
+    /// An episode's season and its show's cast, for the rows below.
+    private static func around(_ movie: Item) async -> (cast: [Person], season: [Item]) {
+        let showID = movie.showID ?? "", seasonID = movie.parentRatingKey ?? ""
+        async let show = showID.isEmpty ? nil : try? await LibraryStore.shared.client(for: movie)?.item(showID)
+        async let siblings = seasonID.isEmpty ? nil : try? await Copies.shared.episodes(ofSeason: SeasonPage.season(of: movie))
+        let (s, e) = await (show, siblings)
+        let cast = (s ?? nil)?.cast ?? [], episodes = e ?? []
+        EpisodeContext.casts[EpisodeContext.key(movie, showID)] = cast
+        EpisodeContext.seasons[EpisodeContext.key(movie, seasonID)] = episodes
+        return (cast, episodes)
+    }
+    /// Its details, before it's opened, and the pictures it begins with.
+    static func ahead(_ start: Item) async -> [PicturesAhead.Wanted?] {
+        guard let full = try? await load(start) else { return [] }
+        LastSeen.shared.expect(full, for: [start.id])
+        let episode = full.kind == .episode
+        if episode, EpisodeContext.seasons[EpisodeContext.key(full, full.parentRatingKey)] == nil { _ = await around(full) }
+        let cast = (full.cast + (episode ? EpisodeContext.casts[EpisodeContext.key(full, full.showID)] ?? [] : [])).prefix(10)
+        return [(episode ? full.stillImage : nil).map { .init(path: $0, size: 1280) } ?? full.posterImage.map { .init(path: $0, size: 640) }, full.backdropImage.map { .init(path: $0, size: 1920) }]
+            + cast.map { PersonBubble.picture($0, full.server).map { .init(path: $0, size: 240) } }
+    }
+
     init(start: Item) {
         self.start = start
         // Stepping from episode to episode: the season and the show's cast are known already, so nothing below moves in afterwards.
@@ -646,10 +672,7 @@ struct MoviePage: View {
 
     var body: some View {
         let early = start.isPartial || start.media.first?.parts.first?.streams.isEmpty != false ? nil : start
-        Loading(id: [start.id], early: early ?? start) {
-            guard let client = store.client(for: start), let full = try await client.item(start.ratingKey) else { return start }
-            return full
-        } content: { loaded in
+        Loading(id: [start.id], early: early ?? start) { try await Self.load(start) } content: { loaded in
             let movie = store.fresh(turned ?? loaded)
             let goal = aim ?? movie
             let media = movie.media.first { $0.id == version } ?? movie.best
@@ -694,18 +717,12 @@ struct MoviePage: View {
                 if movie.kind == .episode {
                     defer { Task { await lookAhead(movie) } }
                     guard season.isEmpty else { return }
-                    let showID = movie.showID ?? "", seasonID = movie.parentRatingKey ?? ""
-                    async let show = showID.isEmpty ? nil : try? await client.item(showID)
-                    async let siblings = seasonID.isEmpty ? nil : try? await Copies.shared.episodes(ofSeason: SeasonPage.season(of: movie))
-                    let (s, e) = await (show, siblings)
-                    let cast = (s ?? nil)?.cast ?? [], episodes = e ?? []
-                    EpisodeContext.casts[EpisodeContext.key(movie, showID)] = cast
-                    EpisodeContext.seasons[EpisodeContext.key(movie, seasonID)] = episodes
+                    let (cast, episodes) = await Self.around(movie)
                     // Without moving what's there: the new rows only fade in where they belong.
                     showCast = cast; season = episodes
                 } else {
                     async let more = ExtraVideos.load(movie)
-                    if similar.isEmpty { similar = (try? await client.similar(movie.ratingKey)) ?? [] }
+                    if similar.isEmpty { similar = await store.onlyOn((try? await client.similar(movie.ratingKey)) ?? []) }
                     let found = await more
                     if extras != found { withAnimation(.smooth(duration: 0.3)) { extras = found } }
                 }
@@ -721,6 +738,8 @@ struct MoviePage: View {
             if all == nil { all = try? await Copies.shared.episodes(ofShow: show, on: m.server) }
             if let all, !all.isEmpty { EpisodeContext.shows[key] = all; whole = all }
         }
+        // From here it often goes on to its season.
+        if m.parentRatingKey != nil { PagesAhead.shared.prepare(SeasonPage.season(of: m)) }
         let all = line(at: m)
         guard let at = all.firstIndex(where: { $0.ratingKey == m.ratingKey }) else { return }
         for i in [at + 1, at - 1] where all.indices.contains(i) {
@@ -889,6 +908,22 @@ struct ShowPage: View {
 
     private struct Loaded: Sendable { var show: Item; var seasons: [Item]; var episodes: [Item] }
 
+    private func load() async throws -> Loaded {
+        guard let client = store.client(for: start) else { return early }
+        async let show = client.item(showID)
+        async let seasons = Copies.shared.seasons(ofShow: showID, on: start.server)
+        async let episodes = Copies.shared.episodes(ofShow: showID, on: start.server)
+        return Loaded(show: try await show ?? early.show, seasons: (try? await seasons) ?? [], episodes: try await episodes)
+    }
+    static func ahead(_ start: Item) async -> [PicturesAhead.Wanted?] {
+        let page = ShowPage(start: start)
+        guard let all = try? await page.load() else { return [] }
+        LastSeen.shared.expect(all, for: [start.server ?? "", page.showID])
+        let covers = all.seasons.filter { $0.index != 0 }
+        return [all.show.posterImage.map { .init(path: $0, size: 640) }, all.show.backdropImage.map { .init(path: $0, size: 1920) }]
+            + (covers.count > 1 ? covers.prefix(8).map { Card.picture(season($0, of: all.show, episodes: all.episodes)) } : all.episodes.prefix(8).map(EpisodeRow.picture))
+    }
+
     private var showID: String { start.showID ?? start.ratingKey }
     private var early: Loaded {
         var show = start
@@ -897,13 +932,7 @@ struct ShowPage: View {
     }
 
     var body: some View {
-        Loading(id: [start.server ?? "", showID], early: early) {
-            guard let client = store.client(for: start) else { return early }
-            async let show = client.item(showID)
-            async let seasons = Copies.shared.seasons(ofShow: showID, on: start.server)
-            async let episodes = Copies.shared.episodes(ofShow: showID, on: start.server)
-            return Loaded(show: try await show ?? early.show, seasons: (try? await seasons) ?? [], episodes: try await episodes)
-        } content: { loaded in
+        Loading(id: [start.server ?? "", showID], early: early) { try await load() } content: { loaded in
             let show = store.fresh(Self.counted(loaded.show, loaded.episodes)), episodes = loaded.episodes.map(store.fresh)
             let next = Self.upNext(episodes)
             let numbers = Array(Set(episodes.map { $0.parentIndex ?? 1 })).sorted { ($0 == 0 ? 999 : $0) < ($1 == 0 ? 999 : $1) }
@@ -920,7 +949,7 @@ struct ShowPage: View {
                     if numbers.filter({ $0 != 0 }).count > 1, !regular.isEmpty {
                         Shelf(title: L("\(regular.count) Seasons"), items: regular.map { store.fresh(Self.season($0, of: show, episodes: episodes)) }, sort: .own, subtitle: { season in
                             let count = episodes.filter { ($0.parentIndex ?? 1) == season.index }.count, left = episodes.filter { ($0.parentIndex ?? 1) == season.index && !$0.isWatched }.count
-                            return left > 0 && left < count ? L("\(left) of \(count) left") : L(count, "\(count) episode", "\(count) episodes")
+                            return [Self.began(season, episodes).map { String($0.prefix(4)) }, left > 0 && left < count && !Self.isNarrow ? L("\(left) of \(count) left") : L(count, "\(count) episode", "\(count) episodes")].compactMap { $0 }.joined(separator: " · ")
                         })
                         .modifier(AfterCover())
                         if !specials.isEmpty {
@@ -958,7 +987,7 @@ struct ShowPage: View {
                 guard let client = store.client(for: start) else { return }
                 async let more = ExtraVideos.load(show)
                 if similar.isEmpty {
-                    let found = (try? await client.similar(showID)) ?? []
+                    let found = await store.onlyOn((try? await client.similar(showID)) ?? [])
                     withAnimation(.smooth(duration: 0.3)) { similar = found }
                 }
                 let found = await more
@@ -967,11 +996,26 @@ struct ShowPage: View {
         }
     }
 
+    /// On iPhone's covers there's no room for more than the year and the episodes. How many are left stands on the cover itself.
+    private static var isNarrow: Bool {
+        #if os(iOS)
+        UIDevice.current.userInterfaceIdiom == .phone
+        #else
+        false
+        #endif
+    }
+    /// When a season began, as year-month-day or only the year: with its first episode, whatever order they lie in. Plex says nothing about it at the season itself.
+    static func began(_ season: Item, _ episodes: [Item]) -> String? {
+        let own = episodes.filter { season.index == nil || ($0.parentIndex ?? season.index) == season.index }
+        return own.compactMap(\.released).filter { $0.count >= 4 }.min() ?? season.released ?? own.compactMap(\.year).min().map(String.init) ?? season.year.map(String.init)
+    }
+
     /// A season as the list of seasons has it, with what a cover needs from its show and episodes.
     static func season(_ season: Item, of show: Item, episodes: [Item]) -> Item {
         var season = season
         let own = episodes.filter { ($0.parentIndex ?? 1) == season.index }
         if season.leafCount == nil { season.leafCount = own.count }
+        if season.released == nil { season.released = began(season, own) }
         season.viewedLeafCount = own.filter(\.isWatched).count
         if season.showThumb == nil { season.showThumb = show.thumb }
         if season.showArt == nil { season.showArt = show.art }
@@ -1049,6 +1093,8 @@ struct SeasonPage: View {
     private struct Loaded: Sendable { var season: Item; var episodes: [Item]; var siblings: [Item] }
     /// Another season, chosen with the arrows: the page stays and only what's different changes.
     @State private var turned: Loaded?
+    /// All of the show's episodes.
+    @State private var whole: [Item] = []
     @State private var aim: Item?
     @State private var turning: Task<Void, Never>?
 
@@ -1076,6 +1122,23 @@ struct SeasonPage: View {
     private var early: Loaded {
         Loaded(season: start.kind == .episode ? Self.season(of: start) : start, episodes: [], siblings: [])
     }
+    private func load() async throws -> Loaded {
+        guard let client = store.client(for: start) else { return early }
+        async let season = client.item(seasonID)
+        async let episodes = Copies.shared.episodes(ofSeason: early.season)
+        var found = try await season ?? early.season
+        if found.showThumb == nil { found.showThumb = early.season.showThumb }
+        if found.showArt == nil { found.showArt = start.showArt }
+        var siblings: [Item] = []
+        if let show = found.showID { siblings = (try? await Copies.shared.seasons(ofShow: show, on: found.server ?? start.server)) ?? [] }
+        return Loaded(season: found, episodes: try await episodes, siblings: siblings)
+    }
+    static func ahead(_ start: Item) async -> [PicturesAhead.Wanted?] {
+        let page = SeasonPage(start: start)
+        guard let all = try? await page.load() else { return [] }
+        LastSeen.shared.expect(all, for: [start.server ?? "", page.seasonID])
+        return [all.season.posterImage.map { .init(path: $0, size: 640) }, all.season.backdropImage.map { .init(path: $0, size: 1920) }] + all.episodes.prefix(8).map(EpisodeRow.picture)
+    }
     static func season(of episode: Item) -> Item {
         var season = Item(kind: .season, ratingKey: episode.parentRatingKey ?? episode.ratingKey, key: "", title: episode.parentIndex.map(Item.season) ?? L("Season"), thumb: episode.seasonThumb, art: episode.showArt ?? episode.art, server: episode.server, isPartial: true)
         season.index = episode.parentIndex; season.parentTitle = episode.showName; season.parentRatingKey = episode.showID; season.showThumb = episode.showThumb
@@ -1083,17 +1146,7 @@ struct SeasonPage: View {
     }
 
     var body: some View {
-        Loading(id: [start.server ?? "", seasonID], early: early) {
-            guard let client = store.client(for: start) else { return early }
-            async let season = client.item(seasonID)
-            async let episodes = Copies.shared.episodes(ofSeason: early.season)
-            var found = try await season ?? early.season
-            if found.showThumb == nil { found.showThumb = early.season.showThumb }
-            if found.showArt == nil { found.showArt = start.showArt }
-            var siblings: [Item] = []
-            if let show = found.showID { siblings = (try? await Copies.shared.seasons(ofShow: show, on: found.server ?? start.server)) ?? [] }
-            return Loaded(season: found, episodes: try await episodes, siblings: siblings)
-        } content: { first in
+        Loading(id: [start.server ?? "", seasonID], early: early) { try await load() } content: { first in
             let loaded = turned ?? first
             let episodes = loaded.episodes.map(store.fresh)
             let season = store.fresh(ShowPage.season(loaded.season, of: Item(kind: .show, ratingKey: loaded.season.showID ?? "", key: "", title: loaded.season.showName, server: loaded.season.server), episodes: episodes))
@@ -1118,19 +1171,25 @@ struct SeasonPage: View {
                     }
                     let others = loaded.siblings.filter { $0.ratingKey != season.ratingKey }
                     if !others.isEmpty {
-                        Shelf(title: L("More Seasons"), items: others.map { var s = $0; if s.showThumb == nil { s.showThumb = season.showThumb }; if s.server == nil { s.server = season.server }; return store.fresh(s) }, sort: .own)
+                        Shelf(title: L("More Seasons"), items: others.map { var s = $0; if s.showThumb == nil { s.showThumb = season.showThumb }; if s.server == nil { s.server = season.server }; if s.released == nil { s.released = ShowPage.began(s, whole) }; return store.fresh(s) }, sort: .own)
                     }
                 }
                 .padding(.bottom, 32)
                 .background(alignment: .top) { Backdrop(path: season.backdropImage).ignoresSafeArea(edges: .top) }
                 .holdsPlace()
             }
+            .task(id: first.siblings.count) {
+                if let next = ShowPage.upNext(first.episodes) { PagesAhead.shared.prepare(next) }
+                // For the years of the other seasons.
+                guard whole.isEmpty, first.siblings.count > 1, let show = first.season.showID else { return }
+                whole = (try? await Copies.shared.episodes(ofShow: show, on: first.season.server ?? start.server)) ?? []
+            }
         }
     }
 
     private func line(_ season: Item, _ episodes: [Item]) -> [String] {
         let minutes = Int(episodes.reduce(0) { $0 + $1.seconds } / 60)
-        return [store.origin(of: season), season.year.map(String.init) ?? episodes.first?.year.map(String.init), episodes.isEmpty ? nil : L(episodes.count, "\(episodes.count) Episode", "\(episodes.count) Episodes"), minutes > 0 ? Double(minutes * 60).spoken : nil].compactMap { $0 }
+        return [store.origin(of: season), ShowPage.began(season, episodes).map { began in SortOrder.date(began).map(PartDate.day) ?? String(began.prefix(4)) }, episodes.isEmpty ? nil : L(episodes.count, "\(episodes.count) Episode", "\(episodes.count) Episodes"), minutes > 0 ? Double(minutes * 60).spoken : nil].compactMap { $0 }
     }
 
     @ViewBuilder private func buttons(_ season: Item, _ next: Item?, _ episodes: [Item]) -> some View {
@@ -1183,6 +1242,7 @@ private struct SeasonPicker: View {
 
 /// An episode: its picture, number and title, how long, and what happens. Clicking plays it.
 struct EpisodeRow: View {
+    static func picture(_ episode: Item) -> PicturesAhead.Wanted? { (episode.stillImage ?? episode.stillFallback).map { .init(path: $0, size: Platform.isPhone ? 720 : 480) } }
     let episode: Item
     var isNext = false
     /// In the grid: picture on top, the words under it, its buttons on the picture.
@@ -1216,7 +1276,7 @@ struct EpisodeRow: View {
         .padding(.vertical, tile ? 8 : 10).padding(.horizontal, rowInset)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.primary.opacity(hovering ? 0.06 : 0)))
         .contentShape(Rectangle())
-        .pageHover { inside in withAnimation(.easeOut(duration: 0.15)) { hovering = inside } }
+        .pageHover { inside in withAnimation(.easeOut(duration: 0.15)) { hovering = inside }; PagesAhead.shared.pointer(on: episode, inside) }
         .onTapGesture { Haptics.tap(); Begin.play(episode) }
         .itemMenu { ItemMenu(item: episode) }
         .accessibilityElement(children: .combine)
@@ -1324,7 +1384,7 @@ struct CollectionPage: View {
     var body: some View {
         Findable(prompt: L("Find in Collection")) {
             Loading(id: [item.id, "\(store.libraryRevision)"], early: []) {
-                try await store.client(for: item)?.collectionItems(item.ratingKey) ?? []
+                await store.onlyOn(try await store.client(for: item)?.collectionItems(item.ratingKey) ?? [])
             } content: { loaded in
                 let items = loaded.map(store.fresh)
                 ScrollView {
@@ -1350,7 +1410,7 @@ private struct CollectionGrid: View {
     let items: [Item]
     @Binding var order: Sorting
     /// Goes with the page: the next collection is another one.
-    @State private var filter = LibraryFilter()
+    @State private var filter = PartFilter()
     @Environment(\.found) private var find
     var body: some View {
         let found = filter.apply(items).found(by: find)
@@ -1360,8 +1420,8 @@ private struct CollectionGrid: View {
                 Spacer()
                 ArrangeControls(order: $order, options: SortOrder.options(for: .movie), filter: items.count > 1 ? $filter : nil, items: items)
             }
-            FilterChips(filter: $filter)
-            if found.isEmpty, !find.isEmpty { NothingFound(text: find) } else if found.isEmpty, !filter.isEmpty { NothingFits { filter = LibraryFilter() } }
+            PartFilterChips(filter: $filter, kit: FilmFilter.kit)
+            if found.isEmpty, !find.isEmpty { NothingFound(text: find) } else if found.isEmpty, !filter.isEmpty { NothingFits(filter: $filter) }
             let _ = Extras.shared.mine
             Covers(items: order.sort(found)).environment(\.sortedBy, order.usable.order)
         }
@@ -1448,7 +1508,7 @@ struct PersonPage: View {
         guard let client = store.client(server) else { throw URLError(.notConnectedToInternet) }
         // And what your lists know of them by name: a director who also acts has another number for each, and some have none.
         let listed = Self.listed(person.name, on: server)
-        let answer: [Item] = try await client.filmography(person)
+        let answer = await store.onlyOn(try await client.filmography(person))
         var seen = Set<String>(), items: [Item] = []
         for one in Copies.shared.once(answer + listed) where seen.insert(one.id).inserted { items.append(one) }
         items.sort { ($0.year ?? 0) > ($1.year ?? 0) }
@@ -1482,7 +1542,7 @@ struct PersonPage: View {
     }
 
     private func rest(_ items: [Item]) async -> Found.Rest {
-        async let episodes = (try? await store.client(server)?.appearances(person)) ?? []
+        async let episodes = store.onlyOn((try? await store.client(server)?.appearances(person)) ?? [])
         async let details: SeerrPerson? = {
             guard Seerr.shared.isLinked else { return nil }
             return (try? await Self.who(person.name, making: items)) ?? nil
@@ -2439,6 +2499,7 @@ struct SearchPage: View {
             for server in servers { if let client = store.client(server) { group.addTask { (try? await client.search(text)) ?? [] } } }
             for await some in group { found += some }
         }
+        found = await store.onlyOn(found)
         guard !Task.isCancelled else { return }
         let known = Set(here.map(\.item.id))
         let new = Copies.shared.once(found.map { Copies.shared.all($0)[0] }).filter { !known.contains($0.id) }

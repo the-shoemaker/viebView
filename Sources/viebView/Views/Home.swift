@@ -63,6 +63,7 @@ struct HomePage: View {
         .tabTitle(L("Home"), passed: passed)
         #endif
         .background(alignment: .top) { CoverWash(paths: colors(shelves), strength: 1.1) }
+        .task { await PagesAhead.shared.warmUp() }
         .task(id: "\(store.sources.map(\.id).joined(separator: ","))|\(store.connected)|\(store.libraryRevision)|\(store.progressRevision)|\(store.goingRevision)|\(PlayerModel.shared.isFull)") {
             // Closing the player brings back what changed; while it's open nothing needs to.
             guard !PlayerModel.shared.isFull else { return }
@@ -208,6 +209,7 @@ struct HomePage: View {
         for one in await JustStarted.shared.items() {
             if let i = going.firstIndex(where: { $0.id == one.id }) { going[i].lastViewedAt = max(going[i].lastViewedAt ?? 0, one.lastViewedAt ?? 0) } else { going.append(one) }
         }
+        going = await store.onlyOn(going)
         store.heard(going)
         going = await Self.withoutSpecials(going)
         // Neither known: the server's own order says where it belongs, right before the one that follows.

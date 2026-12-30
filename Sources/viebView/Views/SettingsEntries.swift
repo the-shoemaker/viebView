@@ -23,12 +23,12 @@ import Foundation
         add(.general, nil, "Haptic Feedback", "vibration, vibrate, taptic, trackpad, buzz, Vibration, vibrieren, rütteln")
         add(.general, nil, "Warn When a Server Is Unreachable", "show when the server can't be reached, offline badge, outage, connection, no connection, Ausfall, Verbindung, keine Verbindung, Warnung, nicht erreichbar")
         add(.general, "Permissions", "Notifications", "permission, allow, alerts, banner, tell me, Berechtigungen, erlauben, Benachrichtigungen, Hinweise, melden", spot: "permission notifications")
-        add(.general, nil, "Show Welcome Again", "intro, introduction, first start, tour, start screen, Einführung, Begrüssung, erster Start, Startbildschirm")
+        add(.general, nil, "Show Welcome Again", "intro, introduction, first start, tour, start screen, Einführung, Begrüssung, erster Start, Startbildschirm", spot: "welcome")
 
         // Accounts
         page(.accounts, "password, people, users, profiles, family, plex home, login, sign in, switch user, who is watching, Passwort, Personen, Benutzer, Profile, Familie, Anmeldung, anmelden, Benutzer wechseln, wer schaut")
         add(.accounts, "Who’s Watching", "Add Person", "new person, new user, add profile, another person, family member, sign in, neue Person, neuer Benutzer, Profil hinzufügen, Familienmitglied, anmelden")
-        if People.shared.all.count > 1 { add(.accounts, "Who’s Watching", "Remove Person", "delete person, delete profile, sign out, log out, Person löschen, Profil löschen, abmelden") }
+        if People.shared.all.count > 1 { add(.accounts, "Who’s Watching", "Remove Person", "reset person, delete person, delete profile, sign out, log out, Person löschen, Profil löschen, abmelden", spot: "People") }
         add(.accounts, "Merged Accounts", "Merge Another Account", "add another account, together with yours, merge accounts, combine, friend’s server, shared server, second account, plex account, jellyfin account, weiteres Konto, Konten verbinden, Server von Freunden, geteilter Server, zweites Konto")
         if store.usedServers.count > 1 {
             let combines = store.combines

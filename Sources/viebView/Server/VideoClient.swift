@@ -18,6 +18,8 @@ protocol VideoClient: Sendable {
     func items(_ library: Library) async throws -> [Item]
     /// Changes whenever something is added or removed. Much cheaper to ask for than the lists.
     func state(_ library: Library) async throws -> String
+    /// The ids of the libraries it's in, for servers whose items don't say so.
+    func libraries(holding id: String) async throws -> Set<String>
     /// Everything about one item: versions, streams, markers, chapters, cast.
     func item(_ id: String) async throws -> Item?
     /// Seasons of a show, episodes of a season.
@@ -64,6 +66,9 @@ protocol VideoClient: Sendable {
     func fileURL(_ item: Item, media: Media, part: Part) -> URL?
     /// The server converts as it sends: HLS at the given rate, starting at `offset` seconds.
     func conversion(_ request: ConversionRequest) -> URL?
+    /// The conversion's list has the whole film from its first second, wherever it's begun: the first piece is picked by its time.
+    /// Otherwise it begins at `offset`.
+    var listsWholeFilm: Bool { get }
     /// It can make smaller versions as it sends. Otherwise there's only the file.
     var converts: Bool { get }
     /// Whether it would make this one in HEVC, which looks the same at a good deal less.
@@ -89,6 +94,7 @@ protocol VideoClient: Sendable {
 
 extension VideoClient {
     var converts: Bool { true }
+    var listsWholeFilm: Bool { false }
     func originalImageURL(_ path: String) -> URL? { nil }
     func pictureSubtitles(_ item: Item, media: Media, stream: Stream) -> (pictures: [URL], index: [URL]) {
         guard let url = subtitleURL(item, media: media, stream: stream) else { return ([], []) }
@@ -96,6 +102,7 @@ extension VideoClient {
         return stream.isDisc ? ([url.appendingPathExtension("sub"), url], [url.appendingPathExtension("idx"), url]) : ([url], [])
     }
     func rated() async throws -> [Item] { [] }
+    func libraries(holding id: String) async throws -> Set<String> { [] }
     func favor(_ id: String, _ on: Bool) async throws {}
     func theme(of id: String) async -> URL? { nil }
     func makesHEVC(_ request: ConversionRequest) async -> Bool { false }

@@ -34,6 +34,7 @@
 "%@, each once" = "%@, jede einmal";
 "%@: %@" = "%@: %@";
 "%@s" = "%@er";
+"%@’s Plex Home" = "Plex Home von %@";
 "%lld" = "%lld";
 "%lld %% downloaded" = "%lld %% geladen";
 "%lld ch" = "%lld Kanäle";
@@ -235,6 +236,7 @@
 "Behind the Scenes" = "Hinter den Kulissen";
 "Below ★ 3" = "★ unter 3";
 "Best Quality There Is" = "Beste vorhandene Qualität";
+"Better on Slow Connections" = "Besser bei langsamer Verbindung";
 "Big Picture" = "Grosses Bild";
 "Bit Depth" = "Farbtiefe";
 "Bitrate" = "Bitrate";
@@ -268,6 +270,7 @@
 "Choose None" = "Keine wählen";
 "Choose which shelves Home shows, their order and look, and add your own" = "Wähle, welche Reihen Start zeigt, ihre Reihenfolge und ihr Aussehen, und füge eigene hinzu";
 "Choose…" = "Auswählen …";
+"Choosing a lower quality before the first picture is there works at once." = "Wählst du eine tiefere Qualität, bevor das erste Bild da ist, gilt sie sofort.";
 "Chroma" = "Farbabtastung";
 "Clear All" = "Alle entfernen";
 "Clear Filters" = "Filter löschen";
@@ -391,7 +394,9 @@
 "Error %lld" = "Fehler %lld";
 "Esc leaves full screen, ⌘W closes the player." = "Esc verlässt das Vollbild, ⌘W schliesst den Player.";
 "Everyone has their own history, watchlist and Home. Switch at the bottom of the sidebar." = "Alle haben ihren eigenen Verlauf, ihre Watchlist und ihren Start. Wechseln kannst du unten in der Seitenleiste.";
+"Everyone has their own history, watchlist and Home. Switch at the bottom of the sidebar. Right-click someone to remove them." = "Alle haben ihren eigenen Verlauf, ihre Watchlist und ihren Start. Wechseln kannst du unten in der Seitenleiste. Klicke jemanden mit der rechten Maustaste an, um die Person zu entfernen.";
 "Everyone has their own history, watchlist and Home. Switch with the picture beside the gear." = "Alle haben ihren eigenen Verlauf, ihre Watchlist und ihren Start. Wechseln kannst du mit dem Bild neben dem Zahnrad.";
+"Everyone has their own history, watchlist and Home. Switch with the picture beside the gear. Touch and hold someone to remove them." = "Alle haben ihren eigenen Verlauf, ihre Watchlist und ihren Start. Wechseln kannst du mit dem Bild neben dem Zahnrad. Halte jemanden gedrückt, um die Person zu entfernen.";
 "Everything" = "Alles";
 "Everything They Did" = "Alles";
 "Everything They’re In" = "Alles mit dieser Person";
@@ -542,6 +547,7 @@
 "It’s in several files. Those can’t be downloaded yet." = "Das besteht aus mehreren Dateien. Die lassen sich noch nicht laden.";
 "Jellyfin Account" = "Jellyfin-Konto";
 "Jellyfin Account…" = "Jellyfin-Konto …";
+"Jumping to another place, or choosing another audio track, while the quality was changing could stop the film for good." = "Wer während eines Qualitätswechsels an eine andere Stelle sprang oder eine andere Tonspur wählte, konnte den Film damit ganz anhalten.";
 "Just Play" = "Einfach abspielen";
 "Just watch on: it takes a few minutes with people talking." = "Schau einfach weiter: Es braucht ein paar Minuten, in denen gesprochen wird.";
 "Just Watched" = "Gerade gesehen";
@@ -569,6 +575,7 @@
 "Level" = "Level";
 "Libraries" = "Mediatheken";
 "Libraries can be switched off and on again from their menu on the page with all libraries." = "Mediatheken lassen sich auf der Seite mit allen Mediatheken über ihr Menü aus- und wieder einschalten.";
+"Libraries that are switched off still showed up in search, Continue Watching, the history and other lists." = "Ausgeschaltete Mediatheken tauchten trotzdem in der Suche, unter «Weiterschauen», im Verlauf und in anderen Listen auf.";
 "Library" = "Mediathek";
 "Light" = "Hell";
 "Light or dark" = "Hell oder dunkel";
@@ -581,6 +588,7 @@
 "Listening for Voices…" = "Hört auf Stimmen …";
 "Load Again" = "Neu laden";
 "Load the page again" = "Die Seite neu laden";
+"Long lists fade out softly at the end, without a grey haze." = "Lange Listen laufen am Ende weich aus, ohne grauen Schleier.";
 "Longest" = "Längste";
 "Longest First" = "Längste zuerst";
 "Look" = "Aussehen";
@@ -736,9 +744,12 @@
 "Oldest First" = "Älteste zuerst";
 "Oldest first" = "Älteste zuerst";
 "On %@" = "Auf %@";
+"On a slow connection a film starts sooner and stops less. The quality uses more of what the connection carries, and doesn’t drop lower than it has to." = "Bei langsamer Verbindung startet ein Film früher und bleibt seltener stehen. Die Qualität nutzt mehr von dem, was die Verbindung hergibt, und sinkt nicht tiefer als nötig.";
+"On a very slow connection the original kept loading and nothing played." = "Bei sehr langsamer Verbindung lud das Original immer weiter, und nichts spielte.";
 "On an iPhone that folds, viebView uses the whole inner display, and a film plays whichever way you hold it." = "Auf einem faltbaren iPhone nutzt viebView das ganze innere Display, und ein Film läuft, wie auch immer du es hältst.";
 "On Each Device" = "Pro Gerät";
 "On iPhone and iPad the cards in the settings are plain, without an outline, as in Apple’s own." = "Auf iPhone und iPad sind die Karten in den Einstellungen schlicht und ohne Rand, wie bei Apple.";
+"On iPhone and iPad the search fields are plain, and the recommendation on Home comes in as one." = "Auf iPhone und iPad sind die Suchfelder schlicht, und die Empfehlung auf der Startseite erscheint in einem Zug.";
 "On iPhone and iPad, a server on the internet without encryption (http) couldn’t be reached." = "Auf iPhone und iPad war ein Server im Internet ohne Verschlüsselung (http) nicht erreichbar.";
 "On iPhone libraries flickered when you held them down and let go." = "Auf dem iPhone flackerten Mediatheken, wenn du sie gedrückt hieltst und losliessest.";
 "On iPhone the buttons of a half opened up on Home come in gently instead of all at once." = "Öffnest du auf dem iPhone eine Hälfte der Karte auf der Startseite, erscheinen ihre Knöpfe sanft statt auf einen Schlag.";
@@ -791,7 +802,9 @@
 "Original · %@" = "Original · %@";
 "Original, repackaged by the server · %@" = "Original, vom Server neu verpackt · %@";
 "Other…" = "Andere …";
+"Own Plex Account" = "Eigenes Plex-Konto";
 "Pages of the settings scroll away under the window’s top edge the way Apple’s own do, with their name in it." = "Seiten der Einstellungen rollen unter den oberen Fensterrand, wie bei Apple selbst, mit ihrem Namen darin.";
+"Pages open smoothly the first time too. On the Mac they and their pictures are ready as soon as the pointer rests on a cover." = "Seiten öffnen sich auch beim ersten Mal flüssig. Auf dem Mac sind sie und ihre Bilder bereit, sobald der Zeiger auf einem Cover ruht.";
 "Partly Here" = "Teilweise da";
 "Partly in your library" = "Teilweise in deiner Mediathek";
 "Password" = "Passwort";
@@ -962,6 +975,10 @@
 "Requests" = "Anfragen";
 "Requests are made with your Plex account." = "Angefragt wird mit deinem Plex-Konto.";
 "Requests: %lld new" = "Anfragen: %lld neu";
+"Reset" = "Zurücksetzen";
+"Reset %@?" = "%@ zurücksetzen?";
+"Reset on This Device…" = "Auf diesem Gerät zurücksetzen …";
+"Reset this person?" = "Diese Person zurücksetzen?";
 "Reset…" = "Zurücksetzen …";
 "Resolution" = "Auflösung";
 "Restart from %@" = "Ab %@ neu beginnen";
@@ -994,6 +1011,7 @@
 "Season %lld" = "Staffel %lld";
 "Season %lld of %@ requested." = "Staffel %lld von %@ angefragt.";
 "Seasons" = "Staffeln";
+"Seasons say the year they’re from, and on their own page the day they began." = "Bei Staffeln steht das Jahr, und auf ihrer eigenen Seite der Tag, an dem sie begannen.";
 "See what else %@ is in" = "Wo %@ sonst noch mitspielt";
 "Seerr" = "Seerr";
 "Seerr answered with error %lld." = "Seerr hat mit dem Fehler %lld geantwortet.";
@@ -1037,7 +1055,6 @@
 "Show Welcome Again" = "Willkommen nochmals zeigen";
 "Shows" = "Serien";
 "Shows Coming Soon" = "Serien, die bald kommen";
-"Show…" = "Zeigen …";
 "Shuffle" = "Zufallswiedergabe";
 "Shuffle Is On" = "Zufallswiedergabe ist an";
 "Shuffle only %@?" = "Nur %@ zufällig abspielen?";
@@ -1161,6 +1178,7 @@
 "The icon on the welcome screen of the iPhone was blurry." = "Das Symbol auf dem Begrüssungsbildschirm des iPhones war unscharf.";
 "The internet doesn’t answer. This goes on by itself as soon as it does." = "Das Internet antwortet nicht. Sobald es wieder da ist, geht es von selbst weiter.";
 "The keyboard works on iPad as on the Mac: space, the arrows and all the player’s keys. Hold ⌘ to see them." = "Die Tastatur geht auf dem iPad wie auf dem Mac: Leertaste, Pfeile und alle Tasten des Players. Halte ⌘ gedrückt, um sie zu sehen.";
+"The list of what’s synced ran over the text below it while it opened." = "Die Liste, was abgeglichen wird, lief beim Aufklappen über den Text darunter.";
 "The mini player keeps playing in Picture in Picture." = "Der Miniplayer läuft in Bild-in-Bild weiter.";
 "The name and password you use in Seerr." = "Name und Passwort, die du in Seerr benutzt.";
 "The name or password isn’t right." = "Name oder Passwort stimmt nicht.";
@@ -1172,9 +1190,11 @@
 "The outline around the episode you’re at lies right on its picture and follows its corners." = "Der Rahmen um die Folge, bei der du bist, liegt direkt am Bild an und folgt seinen Ecken.";
 "The pages of cast and crew open with picture and name, and the rest comes in together instead of piece by piece." = "Die Seiten von Besetzung und Team öffnen sich mit Bild und Namen, und der Rest kommt auf einmal dazu statt Stück für Stück.";
 "The pass for the page in front of it has run out." = "Der Pass für die Seite davor ist abgelaufen.";
+"The people under Accounts are grouped by the account they come from. Hold somebody, or right-click on the Mac, to watch as them or to remove them." = "Die Personen unter «Konten» sind nach dem Konto gruppiert, zu dem sie gehören. Halte jemanden gedrückt, oder klick auf dem Mac rechts, um als diese Person zu schauen oder sie zu entfernen.";
 "The picture at the top of a page came in bright and then went darker on the left. Now it comes in as it stays." = "Das Bild oben auf einer Seite kam hell herein und wurde dann links dunkler. Jetzt kommt es gleich so, wie es bleibt.";
 "The playback details stay on the picture when the controls go, so you can watch them while the film plays. They have their own button to close them." = "Die Wiedergabe-Details bleiben auf dem Bild, wenn die Bedienung verschwindet. So siehst du sie, während der Film läuft. Zum Schliessen haben sie einen eigenen Knopf.";
 "The player on iPad has its big buttons in the middle of the picture, with 15 seconds back and 30 ahead." = "Der Player auf dem iPad hat seine grossen Tasten in der Mitte des Bilds, mit 15 Sekunden zurück und 30 vor.";
+"The player’s controls sometimes didn’t come back." = "Die Bedienung im Player kam manchmal nicht zurück.";
 "The player’s controls stay as long as you’re touching or pointing at them." = "Die Bedienung im Player bleibt, solange du sie berührst oder mit der Maus darauf bist.";
 "The player’s settings on iPhone: held sideways they’re a panel with the list and the options next to each other, upright a sheet that shows all of it at once. Plain dark, with bigger rows." = "Die Einstellungen im Player auf dem iPhone: quer stehen Liste und Auswahl nebeneinander, hochkant siehst du alles auf einmal. Schlicht dunkel und mit grösseren Zeilen.";
 "The request didn’t go through." = "Die Anfrage kam nicht durch.";
@@ -1221,6 +1241,7 @@
 "The voices keep their pitch at every speed." = "Die Stimmen behalten bei jedem Tempo ihre Tonhöhe.";
 "The watchlist, collections, your ratings, Discover and every shelf you open as a page can be filtered too: only shows, only what you haven’t watched, only one genre." = "Auch die Watchlist, Sammlungen, deine Bewertungen, Entdecken und jede Reihe, die du als Seite öffnest, lassen sich filtern: nur Serien, nur Ungesehenes, nur ein Genre.";
 "The Whole Show" = "Die ganze Serie";
+"Their sign-in and settings on this device go. They stay in this list, because they’re in the same Plex Home. What they’ve seen stays on the server." = "Anmeldung und Einstellungen dieser Person auf diesem Gerät gehen weg. In der Liste bleibt sie, weil sie im selben Plex Home ist. Was sie gesehen hat, bleibt auf dem Server.";
 "Theme" = "Design";
 "Theme music can be turned down much further, in finer steps. What you had set sounds the same." = "Die Titelmusik lässt sich viel leiser stellen, in feineren Schritten. Was du eingestellt hattest, klingt gleich.";
 "Theme music dies away at its end and comes in again softly, instead of jumping back to the start in the middle of a tune." = "Titelmusik klingt am Ende aus und setzt sanft wieder ein, statt mitten in der Melodie an den Anfang zu springen.";
@@ -1329,6 +1350,7 @@
 "Waits for Wi-Fi" = "Wartet auf WLAN";
 "Warn When a Server Is Unreachable" = "Warnen, wenn ein Server nicht erreichbar ist";
 "Watch %@ of “%@” again?" = "%@ von «%@» nochmals schauen?";
+"Watch as %@" = "Als %@ schauen";
 "Watch Credits" = "Abspann schauen";
 "Watch the Credits" = "Den Abspann schauen";
 "Watch This One Again" = "Nochmals schauen";
@@ -1377,6 +1399,7 @@
 "Wi-Fi and Ethernet" = "WLAN und Ethernet";
 "Wide Pictures" = "Breite Bilder";
 "With insights open on iPhone, the player’s buttons underneath still moved when you touched them." = "Waren auf dem iPhone die Einblicke offen, bewegten sich die Knöpfe des Players darunter bei Berührungen mit.";
+"With Jellyfin, a film in a smaller version only played from its beginning. Going on in the middle and jumping failed." = "Mit Jellyfin lief ein Film in kleinerer Qualität nur von Anfang an. In der Mitte weiterschauen und Springen ging nicht.";
 "With nothing on your watchlist, a film is picked for you on the left and a show on the right. Cards with nothing to show are left out." = "Ist deine Watchlist leer, steht links ein Film für dich und rechts eine Serie. Karten, für die es nichts gibt, fallen weg.";
 "With rotation lock on, swipe up on the picture to turn it." = "Bei gesperrter Ausrichtung wischst du auf dem Bild nach oben, um es zu drehen.";
 "With several servers, All Libraries goes by server. A library that takes in films or shows from several says which ones, also in the iPhone’s Library tab." = "Mit mehreren Servern ist «Alle Mediatheken» nach Server geordnet. Eine Mediathek mit Filmen oder Serien von mehreren sagt, von welchen, auch im Tab «Mediathek» auf dem iPhone.";
@@ -1438,6 +1461,7 @@
 "“%@” doesn’t have this episode." = "«%@» hat diese Folge nicht.";
 "“%@” doesn’t have this season." = "«%@» hat diese Staffel nicht.";
 "“%@” has no film or show library you can open." = "«%@» hat keine Mediathek mit Filmen oder Serien, die du öffnen kannst.";
+"“%@” is in a library that’s switched off." = "«%@» ist in einer ausgeschalteten Mediathek.";
 "“%@” is offline. Your internet works. This goes on by itself as soon as the server is back." = "«%@» ist offline. Dein Internet geht. Sobald der Server zurück ist, geht es von selbst weiter.";
 "“%@” would like your accounts" = "«%@» möchte deine Konten";
 "“Cancel Download” sometimes did nothing while the download was counting along." = "«Download abbrechen» tat manchmal nichts, während der Download weiterzählte.";

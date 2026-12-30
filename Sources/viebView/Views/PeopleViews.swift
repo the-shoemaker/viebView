@@ -17,6 +17,34 @@ import SwiftUI
     }
 }
 
+/// People who watch with the same account: one Plex Home, or one Jellyfin server.
+@MainActor struct WatcherGroup: Identifiable, Equatable {
+    var people: [WatcherChoice], title: String
+    var id: String { people.first?.id ?? "" }
+
+    static func all() -> [WatcherGroup] {
+        let store = LibraryStore.shared
+        var groups: [(people: [WatcherChoice], ids: Set<String>, home: [PlexUser], server: MediaServer?)] = []
+        for one in WatcherChoice.all {
+            if let person = one.watcher, person.homeUser == nil, person.kind == .jellyfin, let server = store.jellyfinServer(of: person) {
+                if let i = groups.firstIndex(where: { $0.server?.id == server.id }) { groups[i].people.append(one) } else { groups.append(([one], [], [], server)) }
+                continue
+            }
+            let home = one.watcher.map { $0.kind == .jellyfin ? [] : store.home(of: $0) } ?? store.plexUsers
+            let ids = Set(home.map(\.id) + [one.user?.id ?? one.watcher?.homeUser].compactMap { $0 })
+            if let i = groups.firstIndex(where: { !$0.ids.isDisjoint(with: ids) }) {
+                groups[i].people.append(one); groups[i].ids.formUnion(ids)
+                if groups[i].home.count < home.count { groups[i].home = home }
+            } else { groups.append(([one], ids, home, nil)) }
+        }
+        return groups.map { group in
+            let owner = group.home.first { $0.isOwner == true }?.name
+            let title = group.server.map { "Jellyfin · " + $0.name } ?? (group.home.count > 1 ? owner.map { L("\($0)’s Plex Home") } ?? L("Plex Home") : group.people.first?.watcher?.kind == .jellyfin ? "Jellyfin" : L("Own Plex Account"))
+            return WatcherGroup(people: group.people, title: title)
+        }
+    }
+}
+
 /// The picture from the account, or the first letter as long as there's none.
 struct WatcherPicture: View {
     let name: String, picture: URL?
@@ -48,7 +76,10 @@ struct WatcherPicture: View {
 struct WatcherList: View {
     /// With lines between them, as the rows of a card have.
     var lined = false
+    /// In the settings: somebody's menu lets go of them. Whether they stay in the list all the same comes with it.
+    var remove: ((Watcher, Bool) -> Void)?
     let done: () -> Void
+    @State private var groups = WatcherGroup.all()
     @State private var asking: String?
     @State private var pin = ""
     @State private var over: String?
@@ -57,11 +88,21 @@ struct WatcherList: View {
 
     var body: some View {
         let picture: CGFloat = Platform.isTouch ? 38 : 30
+        // Who goes together is only said when there's something to tell apart, and in the settings also what a family's list is.
+        let names = groups.count > 1 || lined && (groups.first?.people.count ?? 0) > 1
         VStack(alignment: .leading, spacing: 2) {
-            let all = WatcherChoice.all
-            ForEach(all) { one in
+            ForEach(groups) { group in
+            if names {
+                VStack(alignment: .leading, spacing: 0) {
+                    if lined, group.id != groups.first?.id { Divider().padding(.horizontal, 9).padding(.top, 4) }
+                    Text(group.title).font(.system(size: Platform.isTouch ? 13 : 11, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
+                        .padding(.horizontal, 9).padding(.top, lined ? 9 : group.id == groups.first?.id ? 2 : 8).padding(.bottom, 2)
+                        .accessibilityAddTraits(.isHeader)
+                }
+            }
+            ForEach(group.people) { one in
                 VStack(spacing: 0) {
-                    if lined, one.id != all.first?.id { Divider().padding(.leading, 9 + picture + 11).padding(.trailing, 9).padding(.bottom, 2) }
+                    if lined, one.id != group.people.first?.id { Divider().padding(.leading, 9 + picture + 11).padding(.trailing, 9).padding(.bottom, 2) }
                     Button { choose(one) } label: {
                         HStack(spacing: 11) {
                             WatcherPicture(name: one.name, picture: one.picture, size: picture)
@@ -78,6 +119,7 @@ struct WatcherList: View {
                     }
                     .buttonStyle(FeltButton())
                     .accessibilityAddTraits(one.isMe ? .isSelected : [])
+                    .itemMenu { menu(one, in: group) }
                     if asking == one.id {
                         SecureField("PIN", text: $pin)
                             .textFieldStyle(.plain).multilineTextAlignment(.center).focused($typing)
@@ -95,13 +137,30 @@ struct WatcherList: View {
                 .background(.primary.opacity(asking == one.id ? 0.06 : over == one.id ? 0.08 : 0), in: .rect(cornerRadius: 11, style: .continuous))
                 .onHover { over = $0 ? one.id : over == one.id ? nil : over }
             }
+            }
         }
+        .onChange(of: WatcherChoice.all, initial: true) { groups = WatcherGroup.all() }
+        .onChange(of: store.plexUsers) { groups = WatcherGroup.all() }
         .animation(.smooth(duration: 0.25), value: asking)
         .animation(.easeOut(duration: 0.12), value: over)
         .onChange(of: People.shared.current) { done() }
         // A wrong PIN: the message says so, and the field is empty for another try.
         .onChange(of: store.switchingTo) { if store.switchingTo == nil { pin = ""; if asking != nil { typing = true } } }
         .disabled(store.switchingTo != nil)
+    }
+
+    /// Only where there's something in it: whoever is watching alone here has nothing to choose.
+    @ViewBuilder private func menu(_ one: WatcherChoice, in group: WatcherGroup) -> some View {
+        if let remove {
+            if !one.isMe { Button { choose(one) } label: { Label(L("Watch as \(one.name)"), systemImage: "play.circle") } }
+            if let person = one.watcher, People.shared.all.count > 1 {
+                // In the Plex Home of somebody else here: they stay in the list, only what's theirs on this device goes.
+                let stays = group.people.contains { $0.watcher != nil && $0.id != one.id }
+                Button(role: .destructive) { remove(person, stays) } label: {
+                    Label(stays && person.kind != .jellyfin ? L("Reset on This Device…") : L("Remove…"), systemImage: stays && person.kind != .jellyfin ? "arrow.counterclockwise" : "trash")
+                }
+            }
+        }
     }
 
     private func choose(_ one: WatcherChoice) {
@@ -209,19 +268,11 @@ struct AccountSettings: View {
     @State private var question: Question?
 
     var body: some View {
-        PartCard("Who’s Watching", note: Platform.isTouch ? "Everyone has their own history, watchlist and Home. Switch with the picture beside the gear." : "Everyone has their own history, watchlist and Home. Switch at the bottom of the sidebar.") {
-            WatcherList(lined: true) {}.padding(.horizontal, -8).padding(.vertical, -1)
+        PartCard("Who’s Watching", note: people.all.count > 1
+            ? (Platform.isTouch ? "Everyone has their own history, watchlist and Home. Switch with the picture beside the gear. Touch and hold someone to remove them." : "Everyone has their own history, watchlist and Home. Switch at the bottom of the sidebar. Right-click someone to remove them.")
+            : (Platform.isTouch ? "Everyone has their own history, watchlist and Home. Switch with the picture beside the gear." : "Everyone has their own history, watchlist and Home. Switch at the bottom of the sidebar.")) {
+            WatcherList(lined: true, remove: ask) {}.padding(.horizontal, -8).padding(.vertical, -1).partSpot("People")
             MenuRow("Add Person", "Add") { choices(.someoneElse) }.partSpot("Add Person")
-            if people.all.count > 1 {
-                MenuRow("Remove Person", "Remove") {
-                    ForEach(people.all) { one in
-                        Button(one.name.isEmpty ? L("You") : one.name, role: .destructive) {
-                            question = removing(one.name.isEmpty ? "Remove this person?" : "Remove \(one.name)?", "They’re signed out on this device. What they’ve seen stays on the server.", "Remove", store.account(of: one)?.id) { store.remove(one, everywhere: $0) }
-                        }
-                    }
-                }
-                .partSpot("Remove Person")
-            }
         }
         PartCard("Merged Accounts", note: "Adds a friend’s server, or another account of yours, to your libraries.") {
             ForEach(store.more) { login in
@@ -290,6 +341,14 @@ struct AccountSettings: View {
             }
         }
         .task { sync.look() }
+    }
+    private func ask(_ one: Watcher, stays: Bool) {
+        let id = store.account(of: one)?.id
+        if stays, one.kind != .jellyfin {
+            question = removing(one.name.isEmpty ? "Reset this person?" : "Reset \(one.name)?", "Their sign-in and settings on this device go. They stay in this list, because they’re in the same Plex Home. What they’ve seen stays on the server.", "Reset", id) { store.remove(one, everywhere: $0) }
+        } else {
+            question = removing(one.name.isEmpty ? "Remove this person?" : "Remove \(one.name)?", "They’re signed out on this device. What they’ve seen stays on the server.", "Remove", id) { store.remove(one, everywhere: $0) }
+        }
     }
     /// What other devices have too can go there as well.
     private func removing(_ title: LocalizedStringResource, _ message: LocalizedStringResource, _ verb: LocalizedStringResource, _ id: String?, run: @escaping @MainActor (Bool) -> Void) -> Question {

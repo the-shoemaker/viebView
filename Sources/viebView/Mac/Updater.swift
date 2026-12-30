@@ -37,9 +37,10 @@ final class Updater: NSObject, SPUUpdaterDelegate, @preconcurrency SPUStandardUs
         installs = controller.updater.automaticallyDownloadsUpdates
         lastChecked = controller.updater.lastUpdateCheckDate
         controller.startUpdater()
-        // Sparkle's own window has the second switch too.
-        controller.updater.publisher(for: \.automaticallyChecksForUpdates).receive(on: RunLoop.main).sink { [weak self] on in if self?.looks != on { self?.looks = on } }.store(in: &watching)
-        controller.updater.publisher(for: \.automaticallyDownloadsUpdates).receive(on: RunLoop.main).sink { [weak self] on in if self?.installs != on { self?.installs = on } }.store(in: &watching)
+        // Sparkle's own window has the second switch too. Asked again when told: what's delivered can be old by then, and writing it back
+        // would undo what the welcome has just set.
+        controller.updater.publisher(for: \.automaticallyChecksForUpdates).receive(on: RunLoop.main).sink { [weak self, updater = controller.updater] _ in let on = updater.automaticallyChecksForUpdates; if self?.looks != on { self?.looks = on } }.store(in: &watching)
+        controller.updater.publisher(for: \.automaticallyDownloadsUpdates).receive(on: RunLoop.main).sink { [weak self, updater = controller.updater] _ in let on = updater.automaticallyDownloadsUpdates; if self?.installs != on { self?.installs = on } }.store(in: &watching)
         controller.updater.publisher(for: \.canCheckForUpdates).receive(on: RunLoop.main).sink { [weak self] can in self?.isChecking = !can }.store(in: &watching)
         watchPlayer()
     }

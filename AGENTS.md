@@ -10,6 +10,7 @@ scripts/build.sh --quick     # a test copy in seconds, not optimised
 scripts/build.sh --test      # an optimised test copy, for measuring and for pictures
 scripts/build.sh             # builds and installs /Applications/viebView.app, waits while a film is playing
 scripts/build.sh --release   # what gets published: no test controls, nothing installed
+scripts/try.sh               # the newest state onto the owner's Mac (signed by the release Mac) and iPhone, nothing public
 scripts/build-ios.sh         # iPhone simulator; --install <device> for a connected one
 scripts/release-ios.sh       # the App Store build on the release Mac: looks whether it builds; --upload sends it to TestFlight
 python3 scripts/dev/words.py # missing or odd German texts

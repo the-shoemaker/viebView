@@ -69,7 +69,20 @@ enum DownloadSteps {
         case "pin": LibraryPins.shared.toggle(arg); print("PINS \(LibraryPins.shared.ids)")
         case "pins": print("PINS \(LibraryPins.shared.ids) plays \(store.playsFrom) shelves \(HomeLayout.shared.all.map { $0.hidden ? "(\($0.id))" : $0.id }) sync \(SettingsSync.shared.state)")
         case "libs": print("LIBS servers \(store.usedServers.count) merging \(store.isMerging) all \(store.sources.map { "\($0.library.title):\(store.known($0)?.count ?? -1)" }) shown \(store.shown.map { "\($0.library.title):\(store.items($0)?.count ?? -1)+\(store.guests(of: $0).count)" })")
-        case "libraryoff": for server in store.servers { for library in store.libraries[server.id] ?? [] where server.id + "/" + library.id == arg { store.set(library, on: server, to: false) } }
+        case "offtest":
+            // offtest:<text>: what the servers answer from all their libraries, and what's left of it without those that are off.
+            for server in store.usedServers {
+                guard let client = store.client(server) else { continue }
+                let begun = (try? await client.continueWatching()) ?? [], next = (try? await client.nextUp()) ?? [], history = (try? await client.history()) ?? [], found = (try? await client.search(arg)) ?? []
+                let one = store.sources.first { $0.server == server }.flatMap { store.items($0)?.first }
+                let like = one == nil ? [] : (try? await client.similar(one!.ratingKey)) ?? []
+                for (name, all) in [("begun", begun), ("next", next), ("history", history), ("search", found), ("similar", like)] {
+                    let left = await store.onlyOn(all)
+                    func kinds(_ items: [Item]) -> String { Dictionary(grouping: items) { "\($0.kind.rawValue)/\($0.library ?? "?")" }.map { "\($0.key) \($0.value.count)" }.sorted().joined(separator: ", ") }
+                    print("OFFTEST \(name): \(all.count) [\(kinds(all))] -> \(left.count) [\(kinds(left))]")
+                }
+            }
+        case "libraryoff": for server in store.servers { for library in store.libraries[server.id] ?? [] where server.id + "/" + library.id == arg || library.id == arg { store.set(library, on: server, to: false) } }
         case "merge": store.combines = arg != "off"
         case "main": store.defaultServer = arg
         case "playsfrom": store.playsFrom = Copies.Choice(rawValue: arg) ?? .best

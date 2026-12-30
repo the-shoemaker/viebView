@@ -7,7 +7,7 @@ struct ViebViewApp: App {
     @UIApplicationDelegateAdaptor private var delegate: AppDelegate
     @Environment(\.scenePhase) private var phase
 
-    init() { Screens.lookBack(); CoverZoom.install() }
+    init() { FilmFilter.prepare(); Screens.lookBack(); CoverZoom.install() }
 
     var body: some Scene {
         WindowGroup { RootView() }
@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         // Sound like a film: on with the silent switch, through AirPlay, and in Picture in Picture.
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback, policy: .longFormVideo)
         ConversionTime.register()
+        PartSearchField.makePlain()
         // Woken for downloads that arrived, no window may ever open.
         Downloads.shared.start()
         return true
@@ -229,15 +230,11 @@ private struct Stack<Root: View>: View {
     }
 }
 
-/// The page dimming and blurring away towards the tab bar.
+/// The page going over into its own ground towards the tab bar. No glass in it: on black that's a grey haze, brighter than the page.
 private struct BarShade: View {
     var body: some View {
-        let fade = LinearGradient(gradient: .eased(.black, [(0, 0), (0.45, 0.6), (1, 1)]), startPoint: .top, endPoint: .bottom)
-        ZStack {
-            Rectangle().fill(.ultraThinMaterial).mask(fade)
-            LinearGradient(gradient: .eased(Color(uiColor: .systemBackground), [(0, 0), (0.5, 0.45), (1, 0.8)]), startPoint: .top, endPoint: .bottom)
-        }
-        .frame(height: 110)
+        LinearGradient(gradient: .eased(Color(uiColor: .systemBackground), [(0, 0), (0.4, 0.42), (0.75, 0.86), (1, 0.97)]), startPoint: .top, endPoint: .bottom)
+        .frame(height: 130)
         .ignoresSafeArea(edges: .bottom)
         .allowsHitTesting(false)
     }
@@ -675,7 +672,7 @@ enum DevTools {
                 }
                 try? await Task.sleep(for: .seconds(1)); print("SCREEN", Screens.shared.screen?.id ?? "none")
             case "press": nav.pressed = arg
-            case "savefilter": if let f = Data(base64Encoded: parts.count > 2 ? parts[2] : "").flatMap({ LibraryFilter(rawValue: String(decoding: $0, as: UTF8.self)) }) { SavedFilters.shared.keep(f, as: arg.replacingOccurrences(of: "_", with: " ")) } else { SavedFilters.shared.all.forEach(SavedFilters.shared.remove) }
+            case "savefilter": if let f = Data(base64Encoded: parts.count > 2 ? parts[2] : "").flatMap({ PartFilter(rawValue: String(decoding: $0, as: UTF8.self)) }) { FilmFilter.saved.keep(f, as: arg.replacingOccurrences(of: "_", with: " ")) } else { FilmFilter.saved.all.forEach(FilmFilter.saved.remove) }
             case "watchpage": nav.open(.watchlist)
             case "filterpanel": nav.pressed = "Filter"
             case "filter": UserDefaults.standard.set(parts.count > 2 ? Data(base64Encoded: parts[2]).flatMap { String(data: $0, encoding: .utf8) } : nil, forKey: arg)

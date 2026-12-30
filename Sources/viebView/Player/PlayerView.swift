@@ -7,16 +7,16 @@ final class PlayerChrome {
     static let shared = PlayerChrome()
     private(set) var visible = true
     /// A menu or popover is open: the controls stay.
-    var menuOpen = false { didSet { poke() } }
+    var menuOpen = false { didSet { follow() } }
     enum Panel { case tracks, quality, settings, volume }
     /// Pulled up over the bar: the chapters or the show's episodes.
     enum Drawer { case chapters, episodes }
     /// One at a time with the insights: they'd lie over each other.
-    var drawer: Drawer? { didSet { if drawer != oldValue { season = nil }; if drawer != nil, insights { insights = false }; poke() } }
+    var drawer: Drawer? { didSet { if drawer != oldValue { season = nil }; if drawer != nil, insights { insights = false }; follow() } }
     /// The season picked in the episodes drawer; none yet: the one playing.
     var season: Int?
     /// About what's playing: the episode, its people, the chapter.
-    var insights = false { didSet { if insights, drawer != nil { drawer = nil }; poke() } }
+    var insights = false { didSet { if insights, drawer != nil { drawer = nil }; follow() } }
     /// The popover that's open, if any.
     var panel: Panel? { didSet { if panel != oldValue { menuOpen = panel != nil } } }
     /// Whether this one is open. One that closes because another opened leaves that one alone.
@@ -31,7 +31,7 @@ final class PlayerChrome {
     /// The time at the end of the bar: what's left, or the whole length.
     var showsRemaining = true
     /// The pointer rests on the controls.
-    var hovering = false { didSet { poke() } }
+    var hovering = false { didSet { follow() } }
     /// The buttons at the top the pointer is on. Each counts for itself: from one to the next, leaving can come after arriving.
     @ObservationIgnored private var pointedAt: Set<UUID> = []
     func points(_ on: Bool, at id: UUID) {
@@ -41,7 +41,7 @@ final class PlayerChrome {
     /// A finger is down somewhere: held on a button, or moving through a list. The controls wait with going until it's
     /// lifted, and only then does their time start again. It brings nothing by itself: a tap decides that.
     @ObservationIgnored var touching = false { didSet { if touching != oldValue, visible { poke(quietly: true) } } }
-    var scrubbing = false { didSet { poke() } }
+    var scrubbing = false { didSet { follow() } }
     /// The drag along the timeline, while there is one.
     /// Where on the bar the mouse or finger went down.
     @ObservationIgnored var scrubStart: CGPoint?
@@ -72,6 +72,13 @@ final class PlayerChrome {
     @ObservationIgnored private var volumeTask: Task<Void, Never>?
     @ObservationIgnored private var hintTask: Task<Void, Never>?
     @ObservationIgnored private var flashes = 0
+
+    /// The controls come along with something that's just being set. Hidden, a moment after it: SwiftUI misses a change made inside another
+    /// one. With E pressed while they were hidden, they counted as shown and weren't, and then nothing brought them back until they'd hidden again.
+    private func follow() {
+        guard !visible else { poke(); return }
+        Task { poke() }
+    }
 
     /// Something happened: the controls come and stay a while.
     func poke(keys: Bool = false, quietly: Bool = false) {
@@ -2093,7 +2100,7 @@ private struct TrackPanel: View {
                 }
             }
         }
-        .padding(.top, 6).padding(.bottom, 12)
+        .padding(.top, 6)
         .frame(width: 560)
         .frame(maxHeight: 460)
     }
@@ -2101,7 +2108,8 @@ private struct TrackPanel: View {
     private func column<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary).padding(.horizontal, 10).padding(.top, 10).padding(.bottom, 4)
-            ScrollView { VStack(alignment: .leading, spacing: 2) { content() } }.scrollBounceBehavior(.basedOnSize)
+            ScrollView { VStack(alignment: .leading, spacing: 2) { content() }.padding(.bottom, 12) }.scrollBounceBehavior(.basedOnSize)
+                .modifier(FadesAtTop())
         }
         .padding(.horizontal, 8)
         .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -3244,14 +3252,7 @@ private struct PlaybackPanel: View {
         .scrollBounceBehavior(.basedOnSize)
         .contentMargins(.top, top, for: .scrollContent)
         // The rows dissolve on their way up under it: cut off straight, they and their card ended in the middle of a letter.
-        .mask {
-            VStack(spacing: 0) {
-                Color.clear.frame(height: max(0, top - 14))
-                LinearGradient(gradient: .eased(.black, [(0, 0), (1, 1)]), startPoint: .top, endPoint: .bottom).frame(height: top > 0 ? 24 : 0)
-                Color.black
-            }
-            .ignoresSafeArea()
-        }
+        .modifier(FadesAtTop(under: min(top, 26), clear: max(0, top - 26), titled: top > 0))
         .overlay(alignment: .top) { if page != .main { back.transition(Self.swap) } }
         #if os(macOS)
         // Only with more than fits: while the panel glided to a page's height, a bar flashed up at the side.
@@ -3529,7 +3530,7 @@ private struct PlaybackPanel: View {
     private var finder: some View {
         let language = findLanguage ?? findLanguages.first ?? "en"
         return VStack(alignment: .leading, spacing: 10) {
-            ScrollView(.horizontal, showsIndicators: false) {
+            PartFadingRow {
                 HStack(spacing: 4) {
                     ForEach(findLanguages, id: \.self) { code in
                         let on = code == language
@@ -3861,16 +3862,10 @@ private struct PlayerDrawer: View {
                 .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.08)), removal: .opacity.animation(.easeOut(duration: 0.09))))
             }
             .frame(height: Self.strip)
-            // Pictures cut off at the sides fade out instead of ending at a hard edge.
-            .mask {
-                HStack(spacing: 0) {
-                    LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: 18)
-                    Rectangle()
-                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 18)
-                }
-            }
         }
         .padding(.top, 10).padding(.bottom, 14)
+        // The pictures run right up to the drawer's edge, which one can see: a fade before it looked like a second edge.
+        .clipShape(.rect(cornerRadius: 22, style: .continuous))
         .glassEffect(.regular, in: .rect(cornerRadius: 22, style: .continuous))
         .frame(maxWidth: 1180)
         .padding(.horizontal, 20)
@@ -3922,8 +3917,8 @@ private struct PlayerDrawer: View {
     }
 }
 
-/// The seasons over the episodes drawer. However many there are they scroll inside the drawer, fading out at
-/// the edges before the close button, and the chosen one is always brought into view.
+/// The seasons over the episodes drawer. However many there are they scroll inside the drawer, gone softly before
+/// they reach the title or the close button, and the chosen one is always brought into view.
 private struct SeasonChips: View {
     let seasons: [Int]
     let shown: Int?
@@ -3931,7 +3926,7 @@ private struct SeasonChips: View {
 
     var body: some View {
         ScrollViewReader { reader in
-            ScrollView(.horizontal, showsIndicators: false) {
+            PartFadingRow {
                 HStack(spacing: 4) {
                     ForEach(seasons, id: \.self) { n in
                         if n == 0, seasons.count > 1 {
@@ -3940,16 +3935,7 @@ private struct SeasonChips: View {
                         chip(n)
                     }
                 }
-                .padding(.horizontal, 10)
             }
-            .mask {
-                HStack(spacing: 0) {
-                    LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: 10)
-                    Rectangle()
-                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 18)
-                }
-            }
-            .padding(.horizontal, -10)
             .onAppear { if let shown { reader.scrollTo(shown, anchor: .center) } }
             .onChange(of: shown) { _, now in if let now { withAnimation(.smooth(duration: 0.3)) { reader.scrollTo(now, anchor: .center) } } }
         }

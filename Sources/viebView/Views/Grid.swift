@@ -104,6 +104,8 @@ struct Card: View {
     @Environment(\.sortedBy) private var sortedBy
     private var nav: Navigator { .shared }
     private static func pixels(_ size: CoverSize) -> Int { size.width > 180 ? 640 : 400 }
+    /// In the size covers have now.
+    static func picture(_ item: Item) -> PicturesAhead.Wanted? { picture(item, (UserDefaults.standard.object(forKey: "posterWidth") as? Int).map(CoverSize.init(rawValue:)) ?? .standard) }
     static func picture(_ item: Item, _ size: CoverSize) -> PicturesAhead.Wanted? { item.posterImage.map { .init(path: $0, size: pixels(size)) } }
 
     var body: some View {
@@ -130,7 +132,7 @@ struct Card: View {
             if let detail { Text(detail).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1).morphs(flight ?? item.id) }
         }
         .contentShape(Rectangle())
-        .pageHover { inside in withAnimation(.easeOut(duration: 0.15)) { hovering = inside } }
+        .pageHover { inside in withAnimation(.easeOut(duration: 0.15)) { hovering = inside }; if tap == nil { PagesAhead.shared.pointer(on: item, inside) } }
         .onTapGesture { Haptics.tap(); if let tap { tap() } else { nav.open(item, from: spot, radius: 10, badge: hovering ? badge : nil) } }
         .modifier(TestPress(key: item.ratingKey) { nav.open(item, from: spot, radius: 10) })
         .itemMenu { ItemMenu(item: item) }
@@ -219,7 +221,7 @@ struct WideCard: View {
         }
         .frame(width: width)
         .contentShape(Rectangle())
-        .pageHover { inside in withAnimation(.easeOut(duration: 0.15)) { hovering = inside } }
+        .pageHover { inside in withAnimation(.easeOut(duration: 0.15)) { hovering = inside }; if open == nil { PagesAhead.shared.pointer(on: item, inside) } }
         #if os(macOS)
         .onTapGesture { Haptics.tap(); if let open { open(item) } else { nav.open(item) } }
         #endif
@@ -291,7 +293,7 @@ struct CoverSizeSlider: View {
 struct ArrangeControls: View {
     @Binding var order: Sorting
     let options: [SortOrder]
-    var filter: Binding<LibraryFilter>?
+    var filter: Binding<PartFilter>?
     var items: [Item] = []
     var offersKinds = true
     /// Plays what's shown here in no order.
@@ -485,7 +487,7 @@ struct ItemRow: View {
         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.primary.opacity(hovering ? 0.07 : 0)))
         .overlay(alignment: .bottom) { RowLine(hidden: hovering).padding(.leading, 48 + rowInset).padding(.trailing, rowInset).morphs() }
         .contentShape(Rectangle())
-        .pageHover { hovering = $0 }
+        .pageHover { hovering = $0; PagesAhead.shared.pointer(on: item, $0) }
         .onTapGesture { Haptics.tap(); Navigator.shared.open(item, from: spot, radius: 5, badge: hovering ? .row : nil) }
         .itemMenu { ItemMenu(item: item) }
         .accessibilityElement(children: .combine)
@@ -517,9 +519,9 @@ struct LibraryPage: View {
     /// Under the title: which part of it.
     var tabs: AnyView?
     @AppStorage private var order: Sorting
-    @AppStorage private var kept: LibraryFilter
+    @AppStorage private var kept: PartFilter
     /// A shelf opened as a page: many share a name ("Films" of everyone in the cast), and next time it's something else. So its filter goes with the page.
-    @State private var passing = LibraryFilter()
+    @State private var passing = PartFilter()
     private let keepsFilter: Bool
     @State private var sorted: [Item] = []
     @State private var letters: [LetterSection]?
@@ -530,11 +532,11 @@ struct LibraryPage: View {
         self.symbol = symbol; self.options = options; self.tabs = tabs
         // Every page keeps its own order, also across restarts: a library by its id, a shelf opened as a page by its name.
         _order = AppStorage(wrappedValue: Sorting(sort ?? .title, reversed: false), key == "shelf" ? "sort.shelf.\(title)" : "sort.\(key)")
-        _kept = AppStorage(wrappedValue: LibraryFilter(), "filter.\(key)")
+        _kept = AppStorage(wrappedValue: PartFilter(), "filter.\(key)")
         keepsFilter = key != "shelf"
     }
-    private var filter: LibraryFilter { keepsFilter ? kept : passing }
-    private var filtering: Binding<LibraryFilter> { keepsFilter ? $kept : $passing }
+    private var filter: PartFilter { keepsFilter ? kept : passing }
+    private var filtering: Binding<PartFilter> { keepsFilter ? $kept : $passing }
 
     var body: some View {
         Group {
@@ -552,10 +554,10 @@ struct LibraryPage: View {
                                                 shuffle: sorted.contains { [.movie, .show, .episode].contains($0.kind) } && sorted.count > 1 ? { Shuffle.begin(title, sorted) } : nil)
                             }
                             if let tabs { tabs }
-                            FilterChips(filter: filtering)
+                            PartFilterChips(filter: filtering, kit: FilmFilter.kit)
                             if sorted.isEmpty, !find.isEmpty { NothingFound(text: find) }
                             else if sorted.isEmpty, !filter.isEmpty {
-                                NothingFits(kind: keepsFilter ? kind : nil) { filtering.wrappedValue = LibraryFilter() }
+                                NothingFits(filter: filtering, kind: keepsFilter ? kind : nil)
                             }
                             Covers(items: sorted, letters: letters).environment(\.sortedBy, order.usable.order)
                                 .padding(.trailing, letters != nil && Navigator.shared.asList ? 14 : 0)

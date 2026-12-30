@@ -1196,7 +1196,7 @@ final class PlayerModel {
         guard wait <= 0 else { Task { try? await Task.sleep(for: .seconds(wait)); bringPictureBack() }; return }
         isPictureLost = false
         broughtBackAt = Date()
-        if active?.file != nil { engine.seek(to: engine.currentTime) } else { restart(at: time) }
+        if active?.file != nil, !isSwitching { engine.seek(to: engine.currentTime) } else { restart(at: time) }
     }
 
     /// The app is in front again: downloads that died while it was away begin anew at once, and a problem is looked at again.
@@ -1374,6 +1374,7 @@ final class PlayerModel {
         remember()
         if let part { Task { await client?.select(part: part, audio: new, subtitle: subtitle) } }
         switch active?.mode {
+        case .direct? where isSwitching: restart(at: time); if isPlaying { engine.play() }
         case .direct?: if let d = demuxer { engine.reselect(Self.choose(d, audio: demuxerIndex(new))) }
         case .converted?: restart(at: time)
         case nil: break
@@ -1625,16 +1626,20 @@ final class PlayerModel {
         // another. Only two joined one after the other need two names, taking turns.
         // One the server got stuck on is given up for a new one.
         if abandoned.contains(self.session) { self.session = UUID().uuidString.lowercased() }
-        let session: String
+        var session: String
         if replacing { session = [active?.session, incoming?.session].compactMap { $0 }.first { !abandoned.contains($0) } ?? self.session }
         else { session = active?.session == self.session ? otherSession : self.session }
+        // A server that keeps its pieces by name would hand out those of the last quality, or the last language: a new name each time.
+        let whole = client.listsWholeFilm, begins = partStart(n)
+        if whole { session = UUID().uuidString.lowercased() }
         let burn = needsBurn(subtitle) ? subtitle : nil
         var request = ConversionRequest(item: item, media: media, part: part, session: session, offset: max(0, offset - partStart(n)), bitrate: rung.kbps, width: rung.width, height: rung.height, audio: audio, burn: burn)
         request.copyVideo = rung.copies
         guard let url = client.conversion(request) else { return nil }
-        let stream = HLSStream(url: url, headers: client.conversionHeaders(session: session))
-        let input = Self.conversionInput(stream.start(), at: offset)
-        return Plan(input: input, mode: .converted(rung), session: session, stream: stream, origin: offset, part: n)
+        let stream = HLSStream(url: url, headers: client.conversionHeaders(session: session), from: whole ? request.offset : 0)
+        var input = Self.conversionInput(stream.start(), at: offset)
+        if whole { input.begins = { stream.begins.map { begins + $0 } } }
+        return Plan(input: input, mode: .converted(rung), session: session, stream: stream, origin: whole ? begins : offset, part: n)
     }
 
     private static func conversionInput(_ reader: HLSStream.Reader, at startsAt: Double) -> Engine.Input {
@@ -1702,12 +1707,16 @@ final class PlayerModel {
         describeSource()
     }
 
+    /// Another quality of the same file is on its way and doesn't play yet. It was asked for where it should have gone on: after a jump
+    /// that's the wrong place, and with another audio track the wrong sound.
+    private var isSwitching: Bool { if let incoming, let active { incoming.part == active.part } else { false } }
+
     /// From the start again at a time, with the current choice of tracks and quality.
     private func restart(at time: Double) {
         guard let client else { fail(Self.unreachable, waits: true); return }
-        // Starting over anyway: the connection as it is now decides, not as it was.
-        var target = mode
-        if case .converted = mode, quality == .automatic || mustConvert, Throughput.shared.fresh(within: 30) != nil {
+        // Starting over anyway: the connection as it is now decides, not as it was. A quality on its way is begun here right away.
+        var target = isSwitching ? incoming?.mode ?? mode : mode
+        if case .converted = target, quality == .automatic || mustConvert, Throughput.shared.fresh(within: 30) != nil {
             target = startingRung().map { .converted($0) } ?? .direct
         }
         let plan: Plan?
@@ -1740,7 +1749,7 @@ final class PlayerModel {
         guard let bps = Throughput.shared.bitsPerSecond else { return nil }
         let kbps = bps / 1000
         if kbps >= fileKbps * 1.25 { return nil }
-        return pick(steps, under: kbps * 0.7)
+        return pick(steps, under: kbps * 0.8)
     }
 
     /// The original repackaged by the server, when the file itself isn't handed out and the connection and the chosen quality allow it.
@@ -1786,14 +1795,15 @@ final class PlayerModel {
         } else if new == .original || fileKbps <= Double(new.cap ?? .max) * 1.1 {
             target = .direct
         } else { target = mode }
-        if target != mode { switchTo(target, urgent: false) }
+        if target != (incoming?.mode ?? mode) { switchTo(target, urgent: false) }
     }
 
     // MARK: Automatic quality
 
     /// Twice a second: is the connection keeping up? Switches down before the picture would stop, and back up when there's room.
     private func adapt() {
-        if isStarting { adaptWhileStarting(); return }
+        active?.stream?.look(); incoming?.stream?.look()
+        if isStarting { settledAt = Date(); adaptWhileStarting(); return }
         guard let active, problem == nil, let client else { return }
         let bps = Throughput.shared.bitsPerSecond
         stats.throughput = bps
@@ -1801,8 +1811,9 @@ final class PlayerModel {
         stats.frames = counts.given; stats.dropped = counts.late
         let memory = engine.readyAhead
         stats.memorySeconds = memory
-        if incoming != nil { stats.aheadSeconds = memory + (active.stream?.secondsAhead ?? 0); return }
-        let since = Date().timeIntervalSince(lastSwitch)
+        let coming = intake(active)
+        if incoming != nil { stats.aheadSeconds = memory + (active.stream?.secondsAhead ?? 0); mindTheSwitch(); return }
+        let since = Date().timeIntervalSince(max(lastSwitch, settledAt))
         switch active.mode {
         case .direct:
             guard let file = active.file else { return }
@@ -1821,24 +1832,34 @@ final class PlayerModel {
             let danger = ahead < 25 || (isBuffering && Date().timeIntervalSince(startedAt) > 4)
             guard danger, since > 6 || isBuffering else { return }
             guard bps != nil || isBuffering else { return }
-            let rung = pick(Rung.steps(for: media, converting: mustConvert), under: max(kbps * 0.7, 300)) ?? Rung(kbps: 1500, height: 576)
-            switchTo(.converted(rung), urgent: ahead < 6 || isBuffering)
+            // Nothing measured for a while says nothing good about the line now.
+            let now = Throughput.shared.fresh(within: 8) == nil ? min(kbps, 2500) : kbps
+            let rung = pick(Rung.steps(for: media, converting: mustConvert), under: max(now * 0.8, 300)) ?? Rung(kbps: 1500, height: 576)
+            switchTo(.converted(rung), urgent: ahead < 12 || isBuffering)
         case .converted(let rung):
             let ahead = memory + (active.stream?.secondsAhead ?? 0)
             stats.aheadSeconds = ahead
             guard quality != .original || mustConvert else { return }
-            let kbps = (bps ?? 0) / 1000
+            let kbps = (bps ?? 0) / 1000, needs = Double(rung.totalKbps)
             let cap = Double(quality.cap ?? .max)
             let steps = Rung.steps(for: media, converting: mustConvert).filter { Double($0.kbps) <= cap }
+            // More film comes in than is played: a small buffer grows by itself, whatever led to it.
+            let grows = coming.map { $0 > 1.1 * Double(max(1, speed)) } ?? false
+            // The line has room, so it's the server that takes its time: that has to show clearly first.
+            let hasRoom = kbps > needs * 1.4 && Throughput.shared.fresh(within: 10) != nil && coming.map { $0 > 0.9 } ?? (since < 10)
+            // Stopped, and the piece it waits for is nearly here: quicker than anything begun anew.
+            if isBuffering, Throughput.shared.fresh() != nil, let next = active.stream?.secondsToNext, next < 2.5 { return }
             // Falling behind: one step down, or more if the connection fell a lot.
-            if ahead < 12, since > 8, kbps > 0, kbps < Double(rung.totalKbps) * 1.1 {
-                if let lower = pick(steps, under: kbps * 0.7), lower.kbps < rung.kbps { switchTo(.converted(lower), urgent: ahead < 4) }
+            if ahead < 12, since > 8, kbps > 0, kbps < needs, !grows {
+                if let lower = pick(steps, under: kbps * 0.8), lower.kbps < rung.kbps { stepDown(from: rung, to: lower, urgent: ahead < 6) }
                 return
             }
-            // Whatever the measurement says: a buffer this low, or a stop, means this step is too much right now.
-            if (ahead < 2.5 && since > 6) || (isBuffering && since > 4 && Date().timeIntervalSince(jumpedAt) > 3),
-               let lower = steps.first(where: { $0.kbps < rung.kbps }) {
-                switchTo(.converted(lower), urgent: true)
+            // A buffer this low, or a stop, and it isn't getting better: this step is too much right now. For the line, or for the server.
+            // One that hasn't brought anything yet is still being begun: another would only have to begin too.
+            if !grows, !hasRoom, (ahead < 2.5 && since > 6) || (isBuffering && since > 4 && Date().timeIntervalSince(jumpedAt) > 3),
+               active.stream?.arrivedSeconds != nil || since > 15,
+               let lower = (kbps > 0 && kbps < needs * 1.1 ? pick(steps, under: kbps * 0.8) : nil).flatMap({ $0.kbps < rung.kbps ? $0 : nil }) ?? steps.first(where: { $0.kbps < rung.kbps }) {
+                stepDown(from: rung, to: lower, urgent: true)
                 return
             }
             // Plenty in hand and nothing loading to measure by: look whether the connection got better.
@@ -1852,51 +1873,128 @@ final class PlayerModel {
                     probing = false
                 }
             }
-            guard ahead > 20, kbps > 0 else { goodSince = nil; return }
+            guard ahead > 12, kbps > 0 else { goodSince = nil; return }
             goodSince = goodSince ?? Date()
             // Far more room than needed (three times the original's rate): no reason to wait long.
             let roomy = kbps >= fileKbps * 3
-            guard let good = goodSince, Date().timeIntervalSince(good) > (roomy ? 4 : 15), since > (roomy ? 8 : 25) else { return }
+            guard let good = goodSince, Date().timeIntervalSince(good) > (roomy ? 4 : 6), since > (roomy ? 8 : 12) else { return }
             // Room for the original?
-            if !mustConvert, quality == .automatic || fileKbps <= cap * 1.1, kbps >= fileKbps * 1.35 { switchTo(.direct, urgent: false); return }
-            if !rung.copies, kbps >= fileKbps * 1.35, let copy = fittingCopy(quality) { switchTo(.converted(copy), urgent: false); return }
+            if ahead > 20 {
+                if !mustConvert, quality == .automatic || fileKbps <= cap * 1.1, kbps >= fileKbps * 1.3 { switchTo(.direct, urgent: false); return }
+                if !rung.copies, kbps >= fileKbps * 1.3, let copy = fittingCopy(quality) { switchTo(.converted(copy), urgent: false); return }
+            }
             // Nothing beats the original.
             if rung.copies { return }
-            if let higher = pick(steps, under: kbps * 0.6), higher.kbps > rung.kbps { switchTo(.converted(higher), urgent: false) }
+            // The more is in hand, the closer to what the line carries: if it turns out too much, there's time to go back.
+            let share = ahead > 40 ? 0.92 : ahead > 20 ? 0.87 : 0.78
+            let fits = steps.filter { step in tooMuch[step.kbps].map { Date().timeIntervalSince($0) > 120 || kbps > Double(step.totalKbps) * 1.6 } ?? true }
+            if let higher = fits.first(where: { Double($0.totalKbps) <= kbps * share }), higher.kbps * 10 >= rung.kbps * 13 { switchTo(.converted(higher), urgent: false) }
         }
         _ = client
     }
 
-    /// The original began loading and the first second shows the connection can't carry it: change before the first
+    /// The first picture came: what the start took doesn't count against what it plays.
+    @ObservationIgnored private var settledAt = Date.distantPast
+    /// Steps that turned out too much for the line, and when: not tried again right away.
+    @ObservationIgnored private var tooMuch: [Int: Date] = [:]
+    private func stepDown(from rung: Rung, to lower: Rung, urgent: Bool) {
+        tooMuch[rung.kbps] = Date()
+        switchTo(.converted(lower), urgent: urgent)
+    }
+
+    /// Seconds of film that came in per second, over the last few. Nil while a conversion has only just begun.
+    private func intake(_ plan: Plan) -> Double? {
+        guard let stream = plan.stream else { return nil }
+        if arrivalsOf != ObjectIdentifier(stream) { arrivalsOf = ObjectIdentifier(stream); arrivals = [] }
+        guard let seconds = stream.arrivedSeconds else { return nil }
+        let now = Date()
+        arrivals.append((now, seconds))
+        arrivals.removeAll { now.timeIntervalSince($0.at) > 6.2 }
+        guard let first = arrivals.first, now.timeIntervalSince(first.at) > 2 else { return nil }
+        return (seconds - first.seconds) / now.timeIntervalSince(first.at)
+    }
+    @ObservationIgnored private var arrivals: [(at: Date, seconds: Double)] = []
+    @ObservationIgnored private var arrivalsOf: ObjectIdentifier?
+
+    /// The new quality is on its way, and by now the line shows whether it carries it: if not, a smaller one is asked for instead of waiting.
+    private func mindTheSwitch() {
+        guard let incoming, let active, incoming.part == active.part, !engine.isPrepared, Date().timeIntervalSince(lastSwitch) > 2.5,
+              let bps = Throughput.shared.fresh(within: 3) else { return }
+        let kbps = bps / 1000
+        switch incoming.mode {
+        case .converted(let rung):
+            guard !rung.copies, quality != .original || mustConvert, kbps < Double(rung.totalKbps) * 0.75, (incoming.stream?.share ?? 1) < 0.5,
+                  let lower = pick(Rung.steps(for: media, converting: mustConvert), under: max(kbps * 0.8, 300)), lower.kbps < rung.kbps else { return }
+            tooMuch[rung.kbps] = Date()
+            incoming.stream?.fetchNoMore()
+            if client?.listsWholeFilm == true, let name = incoming.session { stopConversion(name) }
+            switchTo(.converted(lower), urgent: true)
+        case .direct:
+            // Up to the original, and then the line fell: what plays now goes on instead.
+            guard quality == .automatic, kbps < fileKbps * 0.9, engine.readyAhead + (active.stream?.secondsAhead ?? 0) < 8 else { return }
+            if AppInfo.isDriven { print("switch taken back at \(time), measured \(kbps)") }
+            engine.cancelSplice()
+            self.incoming = nil
+            lastSwitch = Date()
+            stayHere()
+        }
+    }
+
+    /// The other quality didn't come: what plays now loads on. If it had already stopped for the other one, it's read again from here.
+    private func stayHere() {
+        active?.file?.windUp(); active?.stream?.windUp()
+        guard engine.wasCutShort else { return }
+        if case .direct = mode { engine.seek(to: time) } else if !jumpWithinConversion(to: time) { restart(at: time) }
+        if isPlaying { engine.play() }
+    }
+
+    /// The first seconds show the connection can't carry what was begun: change before the first
     /// picture, instead of playing a moment and then waiting.
     private func adaptWhileStarting() {
-        guard let active, incoming == nil, problem == nil, let client, case .direct = active.mode, let file = active.file, !file.isComplete,
-              quality == .automatic, !mustConvert, Date().timeIntervalSince(startedAt) > 1.2,
-              let bps = Throughput.shared.fresh() else { return }
+        guard let active, incoming == nil, problem == nil, quality != .original || mustConvert, let bps = Throughput.shared.fresh() else { return }
         let kbps = bps / 1000
-        guard kbps < fileKbps * 0.85 else { return }
-        // Unless enough of it is already here to keep going while the rest comes.
-        let have = Double(file.bufferedAhead) / (fileKbps * 1000 / 8)
-        if have >= remaining * (1 - kbps / fileKbps) { return }
-        // The first second of a download runs fast (the network's buffers fill): so more caution than later.
-        let rung = pick(Rung.steps(for: media, converting: mustConvert), under: max(kbps * 0.55, 300)) ?? Rung(kbps: 1500, height: 576)
+        let rung: Rung?
+        switch active.mode {
+        case .direct:
+            guard let file = active.file, !file.isComplete, quality == .automatic, !mustConvert, Date().timeIntervalSince(startedAt) > 1.2, kbps < fileKbps * 0.85 else { return }
+            // Unless enough of it is already here to keep going while the rest comes.
+            let have = Double(file.bufferedAhead) / (fileKbps * 1000 / 8)
+            if have >= remaining * (1 - kbps / fileKbps) { return }
+            // The first second of a download runs fast (the network's buffers fill): so more caution than later.
+            rung = pick(Rung.steps(for: media, converting: mustConvert), under: max(kbps * 0.65, 300)) ?? Rung(kbps: 1500, height: 576)
+        case .converted(let now):
+            // Chosen by what the line did last time. If its first piece is nearly here, that's still the quickest.
+            guard Date().timeIntervalSince(lastSwitch) > 2.5, kbps < Double(now.totalKbps) * 0.6, (active.stream?.share ?? 1) < 0.4,
+                  let lower = pick(Rung.steps(for: media, converting: mustConvert), under: max(kbps * 0.7, 300)), lower.kbps < now.kbps else { return }
+            rung = lower
+        }
+        guard let rung else { return }
+        beginAgain(.converted(rung))
+    }
+
+    /// Before the first picture, or with nothing loaded yet after a jump, nothing plays that could go on meanwhile: the other quality takes its place at once.
+    private func beginAgain(_ target: Mode) {
+        guard let client else { return }
         stats.switches += 1
-        if AppInfo.environment["VIEBVIEW_SHOW"] != nil { print("early switch → \(rung.label) at \(time) measured \(kbps)") }
-        guard let plan = convertedPlan(client, rung: rung, at: time) else { return }
+        if AppInfo.environment["VIEBVIEW_SHOW"] != nil { print("early switch → \(target) at \(time) measured \((Throughput.shared.bitsPerSecond ?? 0) / 1000)") }
+        let plan: Plan? = if case .converted(let rung) = target { convertedPlan(client, rung: rung, at: time) } else { directPlan(client, at: time) }
+        guard let plan else { return }
         use(plan, at: time)
     }
 
     /// Joins the new source on without a pause where possible: the old one keeps playing until the new one is there.
     private func switchTo(_ target: Mode, urgent: Bool) {
         guard let client, let active else { return }
-        // So near the end of one of several files, the next brings the new quality.
-        if partStarts.indices.contains(active.part + 1), time + 8 > partStarts[active.part + 1] { return }
+        if isStarting || engine.isOpening && isBuffering { beginAgain(target); return }
+        // Where the new one should begin: where what's already here ends. Earlier, it would only bring what's never shown.
+        let joint = time + engine.readyAhead
+        // So near the end of one of several files, the next brings the new quality. And at the very end everything's here.
+        if partStarts.indices.contains(active.part + 1), max(time + 8, joint + 2) > partStarts[active.part + 1] { return }
+        if joint > duration - 3, engine.readyAhead > 0 { return }
         lastSwitch = Date()
         goodSince = nil
         stats.switches += 1
-        if AppInfo.environment["VIEBVIEW_SHOW"] != nil { print("switch → \(target) urgent \(urgent) at \(time) ready \(engine.readyAhead)") }
-        // Where the new one should begin: just past what's already here.
-        let joint = max(time + 1, time + min(engine.readyAhead, urgent ? 2 : 6))
+        if AppInfo.environment["VIEBVIEW_SHOW"] != nil { print("switch → \(target) urgent \(urgent) at \(time) ready \(engine.readyAhead) measured \((Throughput.shared.bitsPerSecond ?? 0) / 1000)") }
         let plan: Plan?
         switch target {
         case .direct: plan = directPlan(client, at: joint)
@@ -1906,9 +2004,8 @@ final class PlayerModel {
         if case .direct = target, case .direct = active.mode { return }
         incoming = plan
         // The old source fetches only up to the joint (and a little more, in case): the new one gets the whole connection.
-        let keep = joint - time + 8
-        active.file?.windDown(keeping: Int64(keep * fileKbps * 1000 / 8))
-        active.stream?.windDown(until: joint - (active.origin ?? active.input.startsAt ?? 0) + 0.5)
+        active.file?.windDown(keeping: Int64(3 * fileKbps * 1000 / 8), holds: urgent)
+        active.stream?.windDown(until: joint - (active.origin ?? active.input.startsAt ?? 0) + (urgent ? 0 : 0.5), now: urgent)
         engine.splice(plan.input, at: joint)
     }
 
@@ -1947,8 +2044,10 @@ final class PlayerModel {
             if decoding, !Platform.isInFront, Platform.isTouch { isPictureLost = true; return }
             if id == incoming?.input.id {
                 // The other quality didn't start: stay with what plays.
+                if AppInfo.isDriven { print("the other quality didn't start: \(reason)") }
+                if let name = incoming?.session, name != active?.session { stopConversion(name) }
                 incoming = nil
-                active?.file?.windUp(); active?.stream?.windUp()
+                stayHere()
                 return
             }
             guard id == active?.input.id else { return }
@@ -2024,6 +2123,8 @@ final class PlayerModel {
             adopt(plan.part)
             active = plan
             incoming = nil
+            // From here on it has to show whether it keeps up.
+            lastSwitch = Date()
             withAnimation(.smooth(duration: 0.3)) { mode = plan.mode; problem = nil }
             burned = isConverting ? (needsBurn(subtitle) ? subtitle : nil) : nil
             if isConverting, let subtitle { fetchSubtitles(subtitle) }
@@ -2459,7 +2560,7 @@ final class PlayerModel {
                 updateCues()
                 return
             }
-        } else if let active, partNumber(at: target) != active.part {
+        } else if let active, partNumber(at: target) != active.part || isSwitching {
             restart(at: target)
         } else {
             leaveNextPart()
@@ -2519,7 +2620,7 @@ final class PlayerModel {
         time = point
         leaveNextPart()
         if case .converted = mode { if !jumpWithinConversion(to: point) { restart(at: point) } }
-        else if let active, partNumber(at: point) != active.part { restart(at: point) }
+        else if let active, partNumber(at: point) != active.part || isSwitching { restart(at: point) }
         else { engine.seek(to: point) }
         if isPlaying { engine.play() }
         updateCues()

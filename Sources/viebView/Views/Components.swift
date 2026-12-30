@@ -445,7 +445,7 @@ struct Loading<Value: Sendable, Content: View>: View {
         _value = State(initialValue: last ?? early)
         _isEarly = State(initialValue: last == nil && early != nil)
     }
-    @MainActor private static func place(_ id: AnyHashable) -> AnyHashable { AnyHashable([AnyHashable(String(describing: Value.self)), AnyHashable(LibraryStore.shared.anyClient?.serverID), AnyHashable(People.shared.current), id]) }
+    @MainActor private static func place(_ id: AnyHashable) -> AnyHashable { LastSeen.place(id, Value.self) }
 
     var body: some View {
         Group {
@@ -492,7 +492,8 @@ struct Loading<Value: Sendable, Content: View>: View {
 
     private func show(_ new: Value) {
         LastSeen.shared[Self.place(id)] = new
-        if value == nil || isEarly { withAnimation(.easeOut(duration: 0.22)) { value = new; isEarly = false } } else { value = new }
+        // Laid out once, and only what's new fades in. Animated as a whole, all of the page was laid out again for every picture on the screen.
+        value = new; isEarly = false
     }
 }
 
@@ -501,11 +502,19 @@ struct Loading<Value: Sendable, Content: View>: View {
     static let shared = LastSeen()
     func clear() { all = [:]; order = [] }
     private var all: [AnyHashable: any Sendable] = [:], order: [AnyHashable] = []
+    static func place<Value>(_ id: AnyHashable, _ value: Value.Type) -> AnyHashable {
+        AnyHashable([AnyHashable(String(describing: value)), AnyHashable(LibraryStore.shared.anyClient?.serverID), AnyHashable(People.shared.current), id])
+    }
+    /// Known before its page was ever open. What a page itself showed stays: it's at least as new.
+    func expect<Value: Sendable>(_ value: Value, for id: AnyHashable) {
+        let place = Self.place(id, Value.self)
+        if all[place] == nil { self[place] = value }
+    }
     subscript(_ id: AnyHashable) -> (any Sendable)? {
         get { all[id] }
         set {
             order.removeAll { $0 == id }; order.append(id); all[id] = newValue
-            if order.count > 24 { all[order.removeFirst()] = nil }
+            if order.count > 60 { all[order.removeFirst()] = nil }
         }
     }
 }

@@ -28,7 +28,10 @@ final class Engine: @unchecked Sendable {
         var seconds = 0.0
         /// The hardware didn't get on with it: decoded here instead.
         var soft = false
+        /// The same, for a conversion that only knows where it begins once the server has said.
+        var begins: (@Sendable () -> Double?)?
         let choose: @Sendable (Demuxer) -> Choice
+        var beginning: Double { begins?() ?? startsAt ?? 0 }
     }
 
     enum Event {
@@ -112,6 +115,8 @@ final class Engine: @unchecked Sendable {
     /// Data is about to run out: the sound is already going down, before the clock stops.
     private var stallFading = false
     private var loadedOnce = false
+    /// Enough to begin with is here, but the next piece of a conversion wouldn't be in time: since when it's waited for.
+    private var holdsSince: Double?
     private var pumpScheduled = false
     /// The renderers call back when they want more.
     private var requestsVideo = false, requestsAudio = false
@@ -485,6 +490,12 @@ final class Engine: @unchecked Sendable {
             cond.withLock {
                 if redirectsLocked(to: time) { return }
                 generation += 1
+                // What was to take over was asked for from another place: waited for, nothing ever came.
+                if let other = preparing ?? prepared?.input {
+                    other.source.cancel()
+                    preparing = nil; prepared = nil; spliceTarget = nil; oldStop = nil
+                    report(.failed(other.id, "a jump came first", decoding: false))
+                }
                 current?.input.source.interrupt()
                 pending = .seek(time)
                 resetLocked(at: time)
@@ -586,9 +597,8 @@ final class Engine: @unchecked Sendable {
             prepared?.input.source.cancel(); prepared = nil
             preparing = input
             spliceTarget = time
-            // Read to its end already: the new one goes on from there.
-            oldStop = endOfStream && !reportedEnd ? max(videoEnd, audioEnd) : nil
-            if oldStop != nil { endOfStream = false }
+            // Read to its end already: the new one goes on from there. So does one that takes the place of another on its way.
+            if endOfStream, !reportedEnd { oldStop = max(videoEnd, audioEnd); endOfStream = false }
             cond.broadcast()
         }
         let generation = cond.withLock { self.generation }
@@ -599,10 +609,17 @@ final class Engine: @unchecked Sendable {
         cond.withLock {
             preparing?.source.cancel(); preparing = nil
             prepared?.input.source.cancel(); prepared = nil
-            spliceTarget = nil; oldStop = nil
+            spliceTarget = nil; cutShort = oldStop != nil; oldStop = nil
             cond.broadcast()
         }
     }
+    /// Still opening what it was given, with nothing to play yet.
+    var isOpening: Bool { cond.withLock { current == nil || pending != nil } }
+    /// The other source is open and waits for this one to end.
+    var isPrepared: Bool { cond.withLock { prepared != nil } }
+    private var cutShort = false
+    /// The other source didn't come, and this one had already stopped for it: it has to be read again from where it is.
+    var wasCutShort: Bool { cond.withLock { let was = cutShort; cutShort = false; return was } }
     var isSplicing: Bool { cond.withLock { preparing != nil || prepared != nil } }
 
     /// Stands still on the frame so many further on, or back. One further on it's there already and only the clock moves;
@@ -851,10 +868,23 @@ final class Engine: @unchecked Sendable {
     // MARK: The clock waits for data
 
     private func setBuffering(_ on: Bool) {
+        holdsSince = nil
         guard isBuffering != on else { return }
         isBuffering = on
         let handler = events
         DispatchQueue.main.async { MainActor.assumeIsolated { handler?(.buffering(on)) } }
+    }
+
+    /// Whether the clock can start. A conversion comes in pieces of a few seconds: begun with only one there and the next too late, the
+    /// picture would stop again right away. So on a slow line it begins a moment later, and after a stop as soon as the next is sure to be in time.
+    private func hasEnoughLocked(_ ahead: Double, needed: Double, fast: Double) -> Bool {
+        guard !stepSeeking, wantsPlay, ahead > 0, let supply = (current?.input.source as? HLSStream.Reader)?.supply else { return ahead >= needed }
+        let lasts = max(ahead, supply.here) / fast
+        if ahead < needed { return ahead >= 2 * fast && supply.next < lasts - 1 }
+        guard supply.next > lasts - 0.4 else { return true }
+        let now = CACurrentMediaTime(), since = holdsSince ?? now
+        holdsSince = since
+        return now - since > 2.5
     }
 
     /// Every few hundredths of a second: stop the clock before it runs past what's there, start it once enough is in.
@@ -893,7 +923,7 @@ final class Engine: @unchecked Sendable {
             let fast = Double(max(1, speed))
             // Only to look at one frame, that one is enough.
             let needed = stepSeeking ? 0.1 : loadedOnce ? min((1.5 + Double(stalls) * 2) * fast, 12 * fast) : 0.6 * fast
-            if endOfStream || ahead >= needed, softIsReadyLocked(for: startAt ?? now) {
+            if endOfStream || hasEnoughLocked(ahead, needed: needed, fast: fast), softIsReadyLocked(for: startAt ?? now) {
                 let start = startAt ?? now
                 startAt = nil
                 loadedOnce = true
@@ -930,8 +960,14 @@ final class Engine: @unchecked Sendable {
             DispatchQueue.main.async { MainActor.assumeIsolated { handler?(.ended) } }
         }
         startSoftLocked()
-        // Waiting for the old source to finish its part while the new one is ready: if the old one has run dry, join now.
-        if isBuffering, prepared != nil, oldStop == nil, ahead < 0.5 { oldStop = max(videoEnd, audioEnd, now); cond.broadcast() }
+        // Waiting for the old source to finish its part while the new one is ready: if the old one has run dry, join now. Before it stops,
+        // if the new one has what comes next.
+        if let next = prepared, oldStop == nil, isBuffering ? ahead < 0.5 : ahead < 1.2 * Double(max(1, speed)) && (next.firstKeyframe ?? .infinity) <= min(videoEnd, audioEnd) + 0.05 {
+            oldStop = max(videoEnd, audioEnd, now)
+            // It may be waiting for bytes that aren't wanted any more.
+            current?.input.source.interrupt()
+            cond.broadcast()
+        }
     }
 
     /// The clock does what was asked for last, whatever got in between: a stop that got lost is made up for, and so is a start.
@@ -1344,7 +1380,7 @@ final class Engine: @unchecked Sendable {
             // A conversion starts at its own zero: its first keyframe is where it was asked to begin.
             guard packet.stream == stream.choice.video || stream.choice.video == nil, packet.keyframe || stream.choice.video == nil else { return }
             let first = packet.pts.isNaN ? packet.dts : packet.pts
-            stream.offset = (stream.input.startsAt ?? 0) - first
+            stream.offset = stream.input.beginning - first
             stream.mapped = true
         }
         let pts = (packet.pts.isNaN ? packet.dts : packet.pts) + stream.offset
@@ -1403,7 +1439,7 @@ final class Engine: @unchecked Sendable {
 
     private func prepare(_ input: Input, at time: Double, generation: Int) {
         guard let stream = open(input, generation: generation) else {
-            cond.withLock { if preparing?.id == input.id { preparing = nil; spliceTarget = nil; oldStop = nil; cond.broadcast() } }
+            cond.withLock { if preparing?.id == input.id { preparing = nil; spliceTarget = nil; cutShort = oldStop != nil; oldStop = nil; cond.broadcast() } }
             return
         }
         if input.startsAt == nil { position(stream, at: time) }
@@ -1416,14 +1452,14 @@ final class Engine: @unchecked Sendable {
             let isVideo = packet.stream == stream.choice.video
             if stream.firstKeyframe == nil {
                 guard isVideo ? packet.keyframe : stream.choice.video == nil else { continue }
-                if !stream.mapped { stream.offset = time - (packet.pts.isNaN ? packet.dts : packet.pts); stream.mapped = true }
+                if !stream.mapped { stream.offset = (input.begins?() ?? time) - (packet.pts.isNaN ? packet.dts : packet.pts); stream.mapped = true }
                 stream.firstKeyframe = (packet.pts.isNaN ? packet.dts : packet.pts) + stream.offset
             }
             stream.early.append((packet.stream, packet.pts, packet.dts, packet.duration, packet.keyframe, Data(packet.data)))
             if stream.early.count > 12 { break }
         }
         guard stream.firstKeyframe != nil else {
-            cond.withLock { if preparing?.id == input.id { preparing = nil; spliceTarget = nil; oldStop = nil; cond.broadcast() } }
+            cond.withLock { if preparing?.id == input.id { preparing = nil; spliceTarget = nil; cutShort = oldStop != nil; oldStop = nil; cond.broadcast() } }
             input.source.cancel()
             report(.failed(input.id, L("The other quality couldn’t be started."), decoding: false))
             return

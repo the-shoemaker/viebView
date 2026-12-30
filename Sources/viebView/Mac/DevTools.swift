@@ -402,6 +402,14 @@ enum DevTools {
                 if let content = window?.contentView, let page = scrollers(content).reversed().max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }) {
                     page.contentView.scroll(to: NSPoint(x: 0, y: (Double(arg) ?? 0) - page.contentInsets.top)); page.reflectScrolledClipView(page.contentView)
                 }
+            case "rowto":
+                // rowto:<height>:<x>:<y>: every list that is that high (0: any), in any window, scrolled to there.
+                func scrollers(_ view: NSView) -> [NSScrollView] { ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(scrollers) }
+                let high = Double(arg) ?? 0, x = parts.count > 2 ? Double(parts[2]) ?? 0 : 0, y = parts.count > 3 ? Double(parts[3]) ?? 0 : 0
+                for each in NSApp.windows.filter(\.isVisible).compactMap(\.contentView).flatMap(scrollers) where high == 0 || abs(each.frame.height - high) < 1 {
+                    print("ROW", each.frame.size, "holds", each.documentView?.frame.size ?? .zero, "top", each.contentInsets.top)
+                    each.contentView.scroll(to: NSPoint(x: x == 0 ? each.contentView.bounds.minX : x - each.contentInsets.left, y: y - each.contentInsets.top)); each.reflectScrolledClipView(each.contentView)
+                }
             case "stripshot":
                 // stripshot:<png>: the strip beside the camera and the top of the window under it, put together as they lie, wherever that is on.
                 guard let strip = NotchStrip.shared.window, let page = window, let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { print("STRIP none"); break }
@@ -484,6 +492,24 @@ enum DevTools {
             case "net":
                 if let base = store.anyClient?.baseURL, let url = URL(string: base + "/dev/net?kbps=\(arg)" + (parts.count > 2 ? "&chaos=\(parts[2])" : "")) { _ = try? await URLSession.shared.data(from: url) }
             case "stats": player.showsStats = true
+            // trace:<s>: ten times a second what plays, how much is in hand and whether a picture is up. Runs beside the steps that follow.
+            case "trace":
+                let until = Date().addingTimeInterval(Double(arg) ?? 60), began = Date()
+                Task { @MainActor in
+                    var last = (0, 0), blank = 0, sizes = ""
+                    while Date() < until {
+                        for _ in 0..<6 {
+                            if player.isOpen, !player.isStarting, !player.engine.showsPicture { blank += 1 }
+                            if let b = player.engine.display.sampleBufferRenderer.displayedPixelBuffer() { sizes = "\(CVPixelBufferGetWidth(b))x\(CVPixelBufferGetHeight(b))" }
+                            try? await Task.sleep(for: .milliseconds(16))
+                        }
+                        let counts = player.engine.frameCounts
+                        let mode = switch player.mode { case .direct: "original"; case .converted(let r): r.copies ? "copy" : "\(r.kbps)" }
+                        print(String(format: "TR %.2f t %.2f start %d wait %d play %d mode %@ ahead %.1f bps %.0f stalls %d switches %d blank %d late %d given %d", Date().timeIntervalSince(began), player.time, player.isStarting ? 1 : 0, player.isBuffering ? 1 : 0, player.isPlaying ? 1 : 0,
+                                     mode, player.stats.aheadSeconds, (Throughput.shared.bitsPerSecond ?? 0) / 1000, player.stats.stalls, player.stats.switches, blank, counts.late - last.1, counts.given), sizes, player.problem ?? "")
+                        last = counts; blank = 0
+                    }
+                }
             case "chrome": PlayerChrome.shared.poke()
             case "scrub":
                 // scrub:<where 0-1, on pressing>:<lift pt>:<sideways pt> — the finger goes from where it is to that lift and that far
@@ -599,11 +625,11 @@ enum DevTools {
             case "filter": UserDefaults.standard.set(parts.count > 2 ? Data(base64Encoded: parts[2]).flatMap { String(data: $0, encoding: .utf8) } : nil, forKey: arg)
             // fits:<library>:<filter in Base64>: which of it that leaves.
             case "fits":
-                if let json = Data(base64Encoded: parts.count > 2 ? parts[2] : "").flatMap({ String(data: $0, encoding: .utf8) }), let wanted = LibraryFilter(rawValue: json), let source = store.sources.first(where: { $0.library.id == arg }) {
-                    let same = LibraryFilter(rawValue: wanted.rawValue).map { $0.isLike(wanted) } ?? false
-                    print("FITS", json, wanted.apply(store.items(source) ?? []).map(\.ratingKey).sorted().joined(separator: ","), same ? "kept" : "LOST", "|", wanted.chips.map(\.title).joined(separator: " + "))
+                if let json = Data(base64Encoded: parts.count > 2 ? parts[2] : "").flatMap({ String(data: $0, encoding: .utf8) }), let wanted = PartFilter(rawValue: json), let source = store.sources.first(where: { $0.library.id == arg }) {
+                    let same = PartFilter(rawValue: wanted.rawValue).map { $0.isLike(wanted) } ?? false
+                    print("FITS", json, wanted.apply(store.items(source) ?? []).map(\.ratingKey).sorted().joined(separator: ","), same ? "kept" : "LOST", "|", FilmFilter.kit.chips(wanted).map(\.title).joined(separator: " + "))
                 }
-            case "savefilter": if let f = Data(base64Encoded: parts.count > 2 ? parts[2] : "").flatMap({ LibraryFilter(rawValue: String(decoding: $0, as: UTF8.self)) }) { SavedFilters.shared.keep(f, as: arg.replacingOccurrences(of: "_", with: " ")) } else { SavedFilters.shared.all.forEach(SavedFilters.shared.remove) }
+            case "savefilter": if let f = Data(base64Encoded: parts.count > 2 ? parts[2] : "").flatMap({ PartFilter(rawValue: String(decoding: $0, as: UTF8.self)) }) { FilmFilter.saved.keep(f, as: arg.replacingOccurrences(of: "_", with: " ")) } else { FilmFilter.saved.all.forEach(FilmFilter.saved.remove) }
             case "popscroll":
                 func scroller(_ v: NSView) -> NSScrollView? { (v as? NSScrollView) ?? v.subviews.lazy.compactMap(scroller).first }
                 if let pop = NSApp.windows.first(where: { $0.isVisible && String(describing: type(of: $0)).contains("Popover") })?.contentView, let page = scroller(pop) { page.contentView.scroll(to: NSPoint(x: 0, y: min(Double(arg) ?? 0, (page.documentView?.frame.height ?? 0) - page.contentView.bounds.height))); page.reflectScrolledClipView(page.contentView) }
@@ -964,7 +990,7 @@ enum DevTools {
             case "suggest": for item in Suggestions.list().prefix(30) { print("SUGGEST", item.kind, store.sources.first { $0.library.id == item.library && $0.server == item.server }?.library.title ?? "?", "|", item.title, item.year ?? 0, "|", item.genres.prefix(3).joined(separator: ","), "|", item.directors.first ?? "-", "|", item.cast.count) }
             case "watch": if let found = try? await store.anyClient?.item(arg) { await Watchlist.shared.toggle(found) }
             case "watchlist": let all = Set(store.sources.flatMap { store.items($0) ?? [] }.compactMap(\.guid)); print("library guids", all.count, "on watchlist and in library", Watchlist.shared.entries.filter { all.contains($0.guid ?? "") }.count); print("entry guids", Watchlist.shared.entries.prefix(3).map { "\($0.guid ?? "nil") \($0.id)" }); print("guids", store.sources.compactMap { store.items($0)?.first?.guid ?? "nil" }, "rev", store.libraryRevision); print("watchlist", Watchlist.shared.isAvailable, Watchlist.shared.entries.map { "\($0.title)=\(Watchlist.shared.local($0)?.ratingKey ?? "-")" })
-            case "press": nav.pressed = parts.dropFirst().joined(separator: ":").replacingOccurrences(of: "_", with: " ")
+            case "cardpress": nav.pressed = parts.dropFirst().joined(separator: ":").replacingOccurrences(of: "_", with: " ")
             // castpage:<ratingKey>: everyone in it, on its own page.
             case "castpage":
                 if let found = try? await store.anyClient?.item(arg) {
@@ -1026,6 +1052,21 @@ enum DevTools {
                 guard case .ask(let q)? = nav.prompt else { print("PROMPT none"); break }
                 let all = [(q.verb, q.run)] + (q.also.map { [($0.verb, $0.run)] } ?? []) + q.more.map { ($0.verb, $0.run) }
                 if parts[0] == "prompt" { print("PROMPT", q.title, "|", q.message, "|", all.map(\.0)) } else if let n = Int(arg), all.indices.contains(n) { nav.prompt = nil; all[n].1() }
+            case "blocks":
+                // How long the main thread was held up at a time, for the next so many seconds: blocks:<s>:<name>. Each is a stutter.
+                let seconds = Double(arg) ?? 2, name = parts.dropFirst(2).joined(separator: ":")
+                Task { @MainActor in
+                    var last = CACurrentMediaTime(), held: [Int] = []
+                    let end = last + seconds
+                    while last < end {
+                        try? await Task.sleep(for: .milliseconds(4))
+                        let now = CACurrentMediaTime()
+                        if now - last > 0.02 { held.append(Int((now - last) * 1000)) }
+                        last = now
+                    }
+                    print("BLOCKS \(name) longest \(held.max() ?? 0) ms, over 20 ms: \(held)")
+                }
+            case "pointer": if let item = try? await store.anyClient?.item(arg) { PagesAhead.shared.pointer(on: item, true) }
             case "goinglist": print("GOING", (HomePage.last?.going ?? []).map { i in let j = Rewatch.shared.dressed(store.fresh(i)); return "\(j.showName) \(j.episodeLabel ?? j.title) at \(Int(j.resumeSeconds ?? 0)) seen \(j.isWatched)" })
             case "begingoing": if let one = (HomePage.last?.going ?? []).first(where: { $0.showName == arg.replacingOccurrences(of: "_", with: " ") }) { Begin.play(one) } else { print("begingoing: none") }
             case "removegoing": if let one = (HomePage.last?.going ?? []).first(where: { $0.showName == arg.replacingOccurrences(of: "_", with: " ") }) { ContinueWatching.shared.remove(one) }
@@ -1118,6 +1159,10 @@ enum DevTools {
                 func buttons(_ v: NSView) -> [NSButton] { (v as? NSButton).map { [$0] } ?? v.subviews.flatMap(buttons) }
                 let wanted = arg.replacingOccurrences(of: "_", with: " "), all = sparkleWindows.compactMap(\.contentView).flatMap(buttons)
                 if let one = all.first(where: { $0.title == wanted }) { one.performClick(nil) } else { print("UPDATE no button", wanted, all.map(\.title)) }
+            // Whether it looks by itself: what the switch says, what Sparkle says, and what the welcome asks. updlooks:on answers yes.
+            case "updlooks":
+                if arg == "on" { Updater.shared.looks = true; try? await Task.sleep(for: .milliseconds(300)) }
+                print("LOOKS switch", Updater.shared.looks, "kept", UserDefaults.standard.object(forKey: "SUEnableAutomaticChecks") ?? "-", "screen", Screens.shared.screen?.id ?? "none", "steps", Screens.shared.steps.map { "\($0)" })
             case "updstate": print("UPDATE available", Updater.shared.available ?? "-", "checking", Updater.shared.isChecking, "problem", Updater.shared.problem ?? "-", "windows", sparkleWindows.map { "\($0.title) \($0.frame.size)" })
             case "keyshot": photograph(to: parts.dropFirst().joined(separator: ":"), key: true)
             case "popshot":

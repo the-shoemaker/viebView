@@ -855,6 +855,7 @@ final class Downloads {
                 begun += mine
                 next += (try? await client.nextUp()) ?? []
             }
+            begun = await store.onlyOn(begun); next = await store.onlyOn(next)
             begun.sort { ($0.lastViewedAt ?? 0) > ($1.lastViewedAt ?? 0) }
             // Every show once, films as they are.
             var seen = Set<String>(), lines: [[Item]] = []

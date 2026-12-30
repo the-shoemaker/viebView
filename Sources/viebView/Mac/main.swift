@@ -8,7 +8,7 @@ ViebViewApp.main()
 struct ViebViewApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
 
-    init() { Screens.lookBack() }
+    init() { FilmFilter.prepare(); Screens.lookBack() }
 
     var body: some Scene {
         Window("viebView", id: "main") { RootView() }
